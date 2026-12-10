@@ -61,6 +61,7 @@ class ArticleCatalog:
 
     def readArticles(self):
         paths = self.directory.rglob('*.md') if self.recursive else self.directory.glob('*.md')
+
         for path in sorted(paths):
             article = Article.read(path)
             if self.validate is not None:

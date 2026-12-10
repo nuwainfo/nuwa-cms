@@ -44,12 +44,14 @@ class CoreFlowTest(TestCase):
         self._writePost('first', 'published')
         self._writePost('next', 'review')
         self._writePost('private', 'published', draft=True)
+
         first = self._buildFeed()
         self.assertEqual(len(first), 1, 'Only published public articles appear in the feed')
         originalGUID = first[0].findtext('guid')
 
         self._writePost('next', 'published')
         self._writePost('first', 'published', title='Revised & improved')
+
         items = self._buildFeed()
         byGUID = {item.findtext('guid'): item for item in items}
         self.assertEqual(len(items), 2, 'A newly reviewed article appears once')

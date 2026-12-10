@@ -26,6 +26,7 @@ class MarkdownDocument:
             metadata = yaml.safe_load(match.group(1))
         except yaml.YAMLError as error:
             raise ValueError(f'{path}: invalid YAML: {error}') from error
+
         if not isinstance(metadata, dict):
             raise ValueError(f'{path}: frontmatter must be a mapping')
 

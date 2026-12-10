@@ -40,6 +40,7 @@ class BrowserTestBase(TestCase):
         options.add_argument('--disable-dev-shm-usage')
         options.add_argument('--window-size=1280,900')
         options.add_experimental_option('prefs', {'intl.accept_languages': cls.browserLanguages})
+
         cls.browser = webdriver.Chrome(options=options)
         cls.addClassCleanup(cls.browser.quit)
         cls.wait = WebDriverWait(cls.browser, 10)
