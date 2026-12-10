@@ -1,6 +1,7 @@
 """Run the shared static-site build lifecycle."""
 
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from .BuildDirectory import BuildDirectory
 from .Renderer import Renderer
@@ -14,11 +15,17 @@ class SiteBuilder:
     def build(self):
         self.renderer.prepare()
 
-        self.output.reset()
+        parent = self.output.directory.parent
+        parent.mkdir(parents=True, exist_ok=True)
 
-        self.renderer.render(self.output)
-        self.renderer.publishMetadata(self.output)
+        with TemporaryDirectory(prefix=f'.{self.output.directory.name}-build-', dir=parent) as workspace:
+            staged = BuildDirectory(Path(workspace) / self.output.directory.name)
+            staged.reset()
 
-        self.renderer.writeHostingFiles(self.output)
+            self.renderer.render(staged)
+            self.renderer.publishMetadata(staged)
+            self.renderer.writeHostingFiles(staged)
+
+            self.output.replaceWith(staged)
 
         return self.output.directory

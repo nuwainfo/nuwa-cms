@@ -5,6 +5,25 @@ from pathlib import Path
 import re
 
 import yaml
+from yaml.constructor import ConstructorError
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        mapping = super().construct_mapping(node, deep=deep)
+        if len(mapping) == len(node.value):
+            return mapping
+
+        keys = set()
+        for keyNode, valueNode in node.value:
+            key = self.construct_object(keyNode, deep=deep)
+            if key in keys:
+                raise ConstructorError('while constructing a mapping', node.start_mark,
+                                       f'duplicate key {key!r}', keyNode.start_mark)
+
+            keys.add(key)
+
+        return mapping
 
 
 @dataclass(frozen=True)
@@ -23,7 +42,7 @@ class MarkdownDocument:
             raise ValueError(f'{path}: YAML frontmatter required')
 
         try:
-            metadata = yaml.safe_load(match.group(1))
+            metadata = yaml.load(match.group(1), Loader=UniqueKeyLoader)
         except yaml.YAMLError as error:
             raise ValueError(f'{path}: invalid YAML: {error}') from error
 

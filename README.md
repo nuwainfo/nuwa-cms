@@ -40,11 +40,19 @@ installing this library.
 ## Site build lifecycle
 
 `SiteBuilder(directory, renderer).build()` prepares and validates sources before
-resetting the output, renders pages and assets, publishes optional metadata,
-and writes hosting files. `Renderer` is the consumer interface: site-specific
+rendering pages and assets in an isolated sibling directory, publishes optional
+metadata, and writes hosting files. Only a complete staged site replaces the
+previous output. A failed render, metadata or hosting phase leaves the last-good
+site intact. The directory replacement uses same-filesystem renames with rollback;
+it is not a concurrent-reader atomic swap. Run one builder per output directory. `Renderer` is the consumer interface: site-specific
 content preparation, templates, routing, RSS/SEO policy and hosting configuration
 stay in the consuming repository. A failed phase stops the build; a clean rebuild
 removes withdrawn pages. The builder does not deploy or change DNS.
+
+YAML frontmatter uses a safe loader that rejects duplicate mapping keys,
+including conflicting YAML merge keys, before publication. Locale keys and
+non-empty prefixes must be a single ASCII alphanumeric segment with optional
+hyphen/underscore separators; an empty prefix is reserved for the root locale.
 
 ## Article indexes
 

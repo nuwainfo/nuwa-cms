@@ -79,6 +79,69 @@ class CoreFlowTest(TestCase):
         self.assertTrue((site / 'blog/review/index.html').is_file(),
                         'Source validation must fail before removing the previous build')
 
+    def testPreservePublishedSiteWhenRenderingFails(self):
+        """An unavailable asset must not replace the reader's last complete site."""
+        self._writePost('first', 'published', title='Original article')
+        assets = self.root / 'assets'
+        assets.mkdir()
+        asset = assets / 'site.css'
+        asset.write_text('body { margin: 0; }', encoding='utf-8')
+        config = SiteConfig('Test site', 'https://example.com/',
+                            [LocaleConfig('en', '', 'en', 'Articles')])
+        builder = SiteBuilder(self.output.directory,
+                              MarkdownSiteRenderer(self.catalog, config, assets))
+
+        site = builder.build()
+
+        previous = {path.relative_to(site): path.read_bytes()
+                    for path in site.rglob('*') if path.is_file()}
+
+        self._writePost('first', 'published', title='Revised article')
+        asset.unlink()
+        assets.rmdir()
+
+        with self.assertRaises(FileNotFoundError, msg='Missing source assets must fail the build'):
+            builder.build()
+
+        remaining = {path.relative_to(site): path.read_bytes()
+                     for path in site.rglob('*') if path.is_file()}
+        self.assertEqual(remaining, previous, 'A failed render must preserve every last-good file')
+
+        assets.mkdir()
+        asset.write_text('body { margin: 1px; }', encoding='utf-8')
+
+        builder.build()
+
+        self.assertEqual(ElementTree.parse(site / 'feed.xml').findtext('./channel/item/title'),
+                         'Revised article', 'Retry must publish the complete revision')
+        self.assertEqual((site / 'assets/site.css').read_text(encoding='utf-8'),
+                         'body { margin: 1px; }', 'Retry must include the revised asset')
+
+    def testRejectAmbiguousYAMLPublication(self):
+        """A repeated draft or status field must not silently publish an article."""
+        for duplicate in ('draft: false', 'status: published'):
+            with self.subTest(duplicate=duplicate):
+                self._writePost('private', 'review', draft=True)
+                source = self.posts / 'private.md'
+                raw = source.read_text(encoding='utf-8')
+                source.write_text(raw.replace('\n---\n', '\n' + duplicate + '\n---\n', 1),
+                                  encoding='utf-8')
+
+                with self.assertRaisesRegex(ValueError, 'duplicate.*' + duplicate.split(':')[0],
+                                            msg='Ambiguous YAML must fail before publication'):
+                    list(self.catalog.visibleArticles())
+
+    def testRejectUnsafeLocaleRoutes(self):
+        """A broken locale configuration must not direct generated files outside the site."""
+        for key, prefix in (('en', '../outside'), ('en', '/absolute'), ('en', 'en/../other'),
+                            ('en', 'en\\\\other'), ('en', '%2e%2e'), ('en', 'en?x=1'),
+                            ('../outside', 'en'), ('en', '//example.com'), ('en', 'en/')):
+            with self.subTest(key=key, prefix=prefix):
+                with self.assertRaisesRegex(ValueError, 'Invalid locale',
+                                            msg='Unsafe locale routes must fail at configuration'):
+                    SiteConfig('Test site', 'https://example.com/',
+                               [LocaleConfig(key, prefix, 'en', 'Articles')])
+
     def testPublishReviseAndRebuild(self):
         """A public article appears in the feed, with a stable URL after revision."""
         self._writePost('first', 'published')
