@@ -35,7 +35,7 @@ jobs:
   companyNotes:
     if: github.repository == 'nuwainfo/nuwa-cms'
     needs: test
-    uses: company-notes/website/.github/workflows/validate.yml@9a02170b08ecca1472c80e1a3797c832ecf2087c
+    uses: company-notes/website/.github/workflows/validate.yml@d5985f67ab32830a3957838f256358bac9966774
     with:
       sourceRef: main
       cmsRevision: ${{ github.sha }}
