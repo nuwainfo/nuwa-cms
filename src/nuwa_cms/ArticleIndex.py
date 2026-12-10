@@ -13,6 +13,7 @@ class ArticleIndex:
     @property
     def featured(self):
         items = (item for item in self._items if self._articleOf(item).isFeatured)
+
         return sorted(items, key=self._featuredKey)
 
     @property
@@ -27,6 +28,7 @@ class ArticleIndex:
 
     def _recentKey(self, item):
         article = self._articleOf(item)
+
         return article.publishedDate, article.slug
 
     def _featuredKey(self, item):
