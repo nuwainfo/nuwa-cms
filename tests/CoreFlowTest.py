@@ -25,7 +25,7 @@ from html import unescape
 
 import yaml
 
-from nuwa_cms import ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds
+from nuwa_cms import ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds, PageSEO, Sitemap
 
 
 class CoreFlowTest(TestCase):
@@ -91,6 +91,41 @@ class CoreFlowTest(TestCase):
                 item = channel.find('item')
                 self.assertEqual(item.findtext('title'), title, 'Reader must receive the localized article')
                 self.assertEqual(item.findtext('link'), baseURL + 'blog/first/', 'Article must retain the localized route')
+
+    def testReaderDiscoveryAndSearchIndex(self):
+        """A reader and crawler discover only actual published language routes."""
+        locales = (
+            LocaleConfig('zh-hant', '', 'zh-Hant', 'Articles'),
+            LocaleConfig('en', 'en', 'en', 'English articles'),
+        )
+        config = SiteConfig('Test site', 'https://example.com/', locales)
+        seo = PageSEO(config)
+        route = 'blog/first/'
+        links = seo.alternateLinks(route, {'zh-hant'}, 'zh-hant')
+
+        self.assertEqual(len(links), 2, 'Only the existing translation and default may be advertised')
+        self.assertIn('https://example.com/blog/first/', links[0], 'The reader must reach the original article')
+        self.assertNotIn('/en/', ''.join(links), 'A missing translation must not be advertised')
+        self.assertIn('https://example.com/en/feed.xml', seo.feedDiscovery(locales[1]),
+                      'RSS discovery must target the reader language')
+
+        path = self.root / 'sitemap.xml'
+        path.write_text(
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            '<url><loc>https://example.com/blog/first/</loc><lastmod>2026-12-10</lastmod></url>'
+            '<url><loc>https://example.com/blog/review/</loc></url>'
+            '<url><loc>https://example.com/</loc><lastmod>2026-12-10</lastmod></url></urlset>',
+            encoding='utf-8')
+        pages = {'https://example.com/blog/first/': '2026-12-01',
+                 'https://example.com/blog/review/': None, 'https://example.com/': None}
+        Sitemap.reconcile(path, pages, {'https://example.com/blog/review/'})
+        namespace = {'s': Sitemap.NAMESPACE}
+        entries = {entry.findtext('s:loc', namespaces=namespace): entry.findtext('s:lastmod', namespaces=namespace)
+                   for entry in ElementTree.parse(path).getroot()}
+
+        self.assertEqual(entries, {'https://example.com/blog/first/': '2026-12-01',
+                                   'https://example.com/': None},
+                         'Index must exclude review pages and use source dates, not build dates')
 
     def testRejectMalformedArticle(self):
         """An invalid Markdown source fails the build rather than disappearing."""
