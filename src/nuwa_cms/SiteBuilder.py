@@ -15,8 +15,10 @@ class SiteBuilder:
         self.renderer.prepare()
 
         self.output.reset()
+
         self.renderer.render(self.output)
         self.renderer.publishMetadata(self.output)
+
         self.renderer.writeHostingFiles(self.output)
 
         return self.output.directory
