@@ -57,7 +57,7 @@ class CoreFlowTest(TestCase):
         self.assertTrue((site / 'blog/review/index.html').is_file())
         self.assertFalse((site / 'blog/private/index.html').exists())
         self.assertTrue((site / 'assets/site.css').is_file())
-        self.assertEqual((site / 'robots.txt').read_text(), 'User-agent: *\\nDisallow: /\\n')
+        self.assertEqual((site / 'robots.txt').read_text(), 'User-agent: *\nDisallow: /\n')
         self.assertEqual([item.findtext('title') for item in
                           ElementTree.parse(site / 'feed.xml').findall('./channel/item')], ['first'])
 
@@ -264,4 +264,4 @@ class MarkdownSiteRenderer(Renderer):
 
     def writeHostingFiles(self, output):
         (output.directory / 'robots.txt').write_text(
-            'User-agent: *\\nDisallow: /\\n', encoding='utf-8')
+            'User-agent: *\nDisallow: /\n', encoding='utf-8')
