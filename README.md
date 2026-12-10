@@ -64,3 +64,22 @@ retain their noindex policy and may omit sitemaps entirely.
 `nuwa_cms.testing.BrowserTestBase` serves a generated static site over HTTP and
 starts a real Selenium Chrome session. Consumer test classes set `siteDirectory`
 and keep their page objects and assertions local. Install Selenium only for tests.
+
+## Cross-repository compatibility
+
+The public CMS workflow runs the core suite and the full public Company Notes
+validation suite on the same candidate revision. The reusable installation
+action replaces the CMS requirement in a temporary file and checks pip's
+recorded VCS commit, without modifying the consumer's dependency pin.
+
+The private consumer owns the four-suite release gate: core, Company Notes,
+snapshot and editorial validation. Run its workflow manually with the reviewed
+64-character candidate SHA before releasing a new dependency revision. A daily
+check tests public main without deploying; consumer PRs test their proposed pin.
+Review the private gate results before updating both consumer pins and merging.
+No cross-repository write token or private checkout belongs in the public CMS CI.
+The private gate is not a required status check on the public CMS repository.
+
+The shared CI interfaces are pinned by commit in consumers; update their
+references when changing the workflow contract. CMS package versions change
+only for library releases, not for CI-only changes.
