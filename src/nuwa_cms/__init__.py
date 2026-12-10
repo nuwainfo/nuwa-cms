@@ -8,3 +8,5 @@ from .BuildDirectory import BuildDirectory
 from .SiteConfig import LocaleConfig, SiteConfig
 from .PageSEO import PageSEO
 from .Sitemap import Sitemap
+from .ArticleIndex import ArticleIndex
+from .Pagination import Page, Pagination

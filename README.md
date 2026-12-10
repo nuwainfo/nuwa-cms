@@ -35,6 +35,14 @@ The existing sites' full acceptance suites remain mandatory for upgrading
 their dependency. No theme or production routing change is implied by
 installing this library.
 
+## Article indexes
+
+`ArticleIndex` selects visible articles by category or tag and provides recent,
+editorial-priority featured, and date-ordered pinned listings. `Pagination`
+partitions ordered items and exposes page numbers and next-page state without
+owning the consuming renderer's routes. Review articles remain visible; drafts
+do not appear in the index. RSS still includes published articles only.
+
 ## SEO and discovery
 
 `PageSEO` renders localized alternate links, RSS discovery and social metadata.

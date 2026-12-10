@@ -75,6 +75,31 @@ class Article(MarkdownDocument):
         except ValueError as error:
             raise ValueError(f'{self.path}: invalid date: {value}') from error
 
+    @property
+    def categories(self):
+        return self._readLabels('categories')
+
+    @property
+    def tags(self):
+        return self._readLabels('tags')
+
+    @property
+    def isFeatured(self):
+        return self.metadata.get('featured', False)
+
+    @property
+    def featuredOrder(self):
+        return self.metadata.get('featured_order', 9999)
+
+    def _readLabels(self, field):
+        value = self.metadata.get(field, [])
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, list) or any(not isinstance(label, str) or not label.strip() for label in value):
+            raise ValueError(f'{self.path}: {field} must contain non-empty text')
+
+        return tuple(value)
+
     def _validate(self):
         self._requireText('title')
         self._requireText('description')
@@ -85,6 +110,13 @@ class Article(MarkdownDocument):
 
         if not isinstance(self.metadata.get('draft', False), bool):
             raise ValueError(f'{self.path}: draft must be boolean')
+        if not isinstance(self.isFeatured, bool):
+            raise ValueError(f'{self.path}: featured must be boolean')
+        if isinstance(self.featuredOrder, bool) or not isinstance(self.featuredOrder, int) or self.featuredOrder < 1:
+            raise ValueError(f'{self.path}: invalid featured_order')
+
+        self.categories
+        self.tags
 
 
 class ArticleCatalog:
