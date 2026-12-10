@@ -1,6 +1,7 @@
 """Renderer-independent site identity and locale routing."""
 
 from dataclasses import dataclass
+import re
 from urllib.parse import urljoin
 
 
@@ -10,6 +11,14 @@ class LocaleConfig:
     prefix: str
     language: str
     description: str
+
+    _SEGMENT = re.compile(r'[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*')
+
+    def __post_init__(self):
+        if not isinstance(self.key, str) or not self._SEGMENT.fullmatch(self.key):
+            raise ValueError(f'Invalid locale key: {self.key!r}')
+        if not isinstance(self.prefix, str) or (self.prefix and not self._SEGMENT.fullmatch(self.prefix)):
+            raise ValueError(f'Invalid locale prefix: {self.prefix!r}')
 
     @property
     def path(self):
