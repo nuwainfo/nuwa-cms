@@ -68,11 +68,30 @@ class CoreFlowTest(TestCase):
         with self.assertRaisesRegex(ValueError, 'frontmatter'):
             self._buildFeed()
 
-    def _writePost(self, slug, status, *, draft=False, title=None):
+    def testRejectInvalidPublicationMetadata(self):
+        """Regression: a malformed article must not reach the visible catalog."""
+        invalidFields = (
+            {'title': None},
+            {'description': ' '},
+            {'slug': '../outside'},
+            {'date': '2026-02-30'},
+            {'status': 'approved'},
+            {'draft': 'true'},
+        )
+
+        for fields in invalidFields:
+            with self.subTest(fields=fields):
+                self._writePost('invalid', 'published', overrides=fields)
+                with self.assertRaisesRegex(ValueError, 'invalid.md'):
+                    list(self.catalog.visibleArticles())
+
+    def _writePost(self, slug, status, *, draft=False, title=None, overrides=None):
         metadata = {
             'title': title or slug, 'slug': slug, 'date': date(2026, 12, 10),
             'description': 'A <summary> & 文章', 'status': status, 'draft': draft
         }
+        metadata.update(overrides or {})
+
         source = self.posts / f'{slug}.md'
         source.write_text('---\n' + yaml.safe_dump(metadata, allow_unicode=True) +
                           '---\n# Article\n\nFull body.\n', encoding='utf-8')
