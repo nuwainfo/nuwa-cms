@@ -29,3 +29,9 @@ site content, proprietary theme assets or credentials in this shared repository.
 The existing sites' full acceptance suites remain mandatory for upgrading
 their dependency. No theme or production routing change is implied by
 installing this library.
+
+## Consumer acceptance tests
+
+`nuwa_cms.testing.BrowserTestBase` serves a generated static site over HTTP and
+starts a real Selenium Chrome session. Consumer test classes set `siteDirectory`
+and keep their page objects and assertions local. Install Selenium only for tests.
