@@ -88,7 +88,12 @@ snapshot and editorial validation. Run its workflow manually with the reviewed
 check tests public main without deploying; consumer PRs test their proposed pin.
 Review the private gate results before updating both consumer pins and merging.
 No cross-repository write token or private checkout belongs in the public CMS CI.
-The private gate is not a required status check on the public CMS repository.
+The public workflow emits the stable `CMS public release gate` check; its
+aggregate job fails if either required public suite does not succeed. The private
+workflow emits `Private CMS release gate` for all four suites and revision
+resolution. The repository administrator must explicitly select those checks
+in the respective branch rules. The private gate is not a required status check
+on the public CMS repository; public CI cannot see private acceptance results.
 
 The shared CI interfaces are pinned by commit in consumers; update their
 references when changing the workflow contract. CMS package versions change

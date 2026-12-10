@@ -281,7 +281,8 @@ class CoreFlowTest(TestCase):
     def testRejectMalformedArticle(self):
         """An invalid Markdown source fails the build rather than disappearing."""
         (self.posts / 'broken.md').write_text('No frontmatter', encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'frontmatter'):
+        with self.assertRaisesRegex(ValueError, 'frontmatter',
+                                    msg='Malformed Markdown must not enter a published feed'):
             self._buildFeed()
 
     def testRejectInvalidPublicationMetadata(self):
