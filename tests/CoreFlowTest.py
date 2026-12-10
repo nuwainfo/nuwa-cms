@@ -25,7 +25,7 @@ from html import unescape
 
 import yaml
 
-from nuwa_cms import ArticleCatalog, BuildDirectory, FeedEntry, RSSFeed
+from nuwa_cms import ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds
 
 
 class CoreFlowTest(TestCase):
@@ -61,6 +61,34 @@ class CoreFlowTest(TestCase):
                          'A <summary> & 文章', 'XML preserves the article summary')
         self.assertEqual(byGUID[originalGUID].findtext('pubDate'),
                          first[0].findtext('pubDate'), 'Editing preserves the publication date')
+
+    def testPublishLocalizedFeeds(self):
+        """A reader subscribes to the correct localized article and feed URL."""
+        locales = (
+            LocaleConfig('zh-hant', '', 'zh-Hant', 'Articles'),
+            LocaleConfig('en', 'en', 'en', 'English articles'),
+        )
+        config = SiteConfig('Test site', 'https://example.com/', locales)
+        self._writePost('first', 'published', title='中文文章')
+        translated = self.root / 'en'
+        translated.mkdir()
+        (translated / 'first.md').write_text(
+            (self.posts / 'first.md').read_text(encoding='utf-8').replace('中文文章', 'English article'),
+            encoding='utf-8')
+
+        catalogs = {'zh-hant': self.catalog, 'en': ArticleCatalog(translated)}
+        SiteFeeds(config, catalogs.__getitem__).write(self.output.directory)
+
+        for locale, title in zip(locales, ('中文文章', 'English article')):
+            with self.subTest(locale=locale.key):
+                channel = ElementTree.parse(self.output.directory / locale.prefix / 'feed.xml').find('channel')
+                baseURL = 'https://example.com/' + (locale.prefix + '/' if locale.prefix else '')
+                self.assertEqual(channel.findtext('link'), baseURL, 'Feed must use the locale URL')
+                self.assertEqual(channel.findtext('language'), locale.language, 'Feed must use the locale language')
+
+                item = channel.find('item')
+                self.assertEqual(item.findtext('title'), title, 'Reader must receive the localized article')
+                self.assertEqual(item.findtext('link'), baseURL + 'blog/first/', 'Article must retain the localized route')
 
     def testRejectMalformedArticle(self):
         """An invalid Markdown source fails the build rather than disappearing."""

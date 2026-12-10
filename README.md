@@ -23,7 +23,8 @@ boolean `draft` (default false). Invalid articles raise an error identifying
 the source file before they can reach listings or feeds.
 `ArticleCatalog` reads article directories and accepts a site-specific validation
 callback for additional editorial rules. `Article` supplies publication status,
-visibility, slug, article route and publication date. `SiteFeeds` accepts a localized site configuration and
+visibility, slug, article route and publication date. `SiteConfig` and `LocaleConfig` own site identity and localized URL paths.
+`SiteFeeds` accepts a localized site configuration and
 a catalog factory; it delegates XML serialization to `RSSFeed`.
 `BuildDirectory` owns output reset and static asset copying.
 

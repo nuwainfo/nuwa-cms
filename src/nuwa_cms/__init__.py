@@ -5,3 +5,4 @@ from .MarkdownDocument import MarkdownDocument
 from .RSS import FeedEntry, RSSFeed
 from .SiteFeeds import SiteFeeds
 from .BuildDirectory import BuildDirectory
+from .SiteConfig import LocaleConfig, SiteConfig
