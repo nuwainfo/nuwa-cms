@@ -35,6 +35,15 @@ The existing sites' full acceptance suites remain mandatory for upgrading
 their dependency. No theme or production routing change is implied by
 installing this library.
 
+## Site build lifecycle
+
+`SiteBuilder(directory, renderer).build()` prepares and validates sources before
+resetting the output, renders pages and assets, publishes optional metadata,
+and writes hosting files. `Renderer` is the consumer interface: site-specific
+content preparation, templates, routing, RSS/SEO policy and hosting configuration
+stay in the consuming repository. A failed phase stops the build; a clean rebuild
+removes withdrawn pages. The builder does not deploy or change DNS.
+
 ## Article indexes
 
 `ArticleIndex` selects visible articles by category or tag and provides recent,

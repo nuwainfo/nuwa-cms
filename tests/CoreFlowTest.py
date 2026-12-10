@@ -25,7 +25,7 @@ from html import unescape
 
 import yaml
 
-from nuwa_cms import ArticleIndex, Pagination, ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds, PageSEO, Sitemap
+from nuwa_cms import Renderer, SiteBuilder, ArticleIndex, Pagination, ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds, PageSEO, Sitemap
 
 
 class CoreFlowTest(TestCase):
@@ -38,6 +38,41 @@ class CoreFlowTest(TestCase):
         self.output = BuildDirectory(self.root / 'site')
         self.catalog = ArticleCatalog(self.posts)
         self.feed = RSSFeed('Test site', 'https://example.com/', 'Articles', 'zh-Hant')
+
+    def testBuildPublishedSiteAndWithdrawArticle(self):
+        """A reader sees generated pages and feed entries from the same source state."""
+        self._writePost('first', 'published')
+        self._writePost('review', 'review')
+        self._writePost('private', 'published', draft=True)
+        assets = self.root / 'assets'
+        assets.mkdir()
+        (assets / 'site.css').write_text('body { margin: 0; }', encoding='utf-8')
+        config = SiteConfig('Test site', 'https://example.com/',
+                            [LocaleConfig('en', '', 'en', 'Articles')])
+        renderer = MarkdownSiteRenderer(self.catalog, config, assets)
+        builder = SiteBuilder(self.output.directory, renderer)
+
+        site = builder.build()
+        self.assertTrue((site / 'blog/first/index.html').is_file())
+        self.assertTrue((site / 'blog/review/index.html').is_file())
+        self.assertFalse((site / 'blog/private/index.html').exists())
+        self.assertTrue((site / 'assets/site.css').is_file())
+        self.assertEqual((site / 'robots.txt').read_text(), 'User-agent: *\\nDisallow: /\\n')
+        self.assertEqual([item.findtext('title') for item in
+                          ElementTree.parse(site / 'feed.xml').findall('./channel/item')], ['first'])
+
+        self._writePost('first', 'published', draft=True)
+        builder.build()
+
+        self.assertFalse((site / 'blog/first').exists(), 'Rebuilding must remove withdrawn pages')
+        self.assertEqual(ElementTree.parse(site / 'feed.xml').findall('./channel/item'), [])
+        self.assertTrue((site / 'blog/review/index.html').is_file())
+
+        (self.posts / 'broken.md').write_text('No frontmatter', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'frontmatter'):
+            builder.build()
+        self.assertTrue((site / 'blog/review/index.html').is_file(),
+                        'Source validation must fail before removing the previous build')
 
     def testPublishReviseAndRebuild(self):
         """A public article appears in the feed, with a stable URL after revision."""
@@ -203,3 +238,30 @@ class CoreFlowTest(TestCase):
         path = self.feed.write(self.output.directory, entries)
 
         return ElementTree.parse(path).findall('./channel/item')
+
+
+class MarkdownSiteRenderer(Renderer):
+    """A minimal consumer rendering the actual Markdown article catalog."""
+
+    def __init__(self, catalog, config, assets):
+        self.catalog = catalog
+        self.config = config
+        self.assets = assets
+
+    def prepare(self):
+        self.articles = list(self.catalog.visibleArticles())
+
+    def render(self, output):
+        for article in self.articles:
+            destination = output.directory / article.route / 'index.html'
+            destination.parent.mkdir(parents=True)
+            destination.write_text(article.body, encoding='utf-8')
+
+        output.copyAssets(self.assets, Path('assets'))
+
+    def publishMetadata(self, output):
+        SiteFeeds(self.config, lambda key: self.catalog).write(output.directory)
+
+    def writeHostingFiles(self, output):
+        (output.directory / 'robots.txt').write_text(
+            'User-agent: *\\nDisallow: /\\n', encoding='utf-8')
