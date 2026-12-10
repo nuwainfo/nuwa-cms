@@ -35,6 +35,13 @@ The existing sites' full acceptance suites remain mandatory for upgrading
 their dependency. No theme or production routing change is implied by
 installing this library.
 
+## SEO and discovery
+
+`PageSEO` renders localized alternate links, RSS discovery and social metadata.
+`Sitemap.reconcile` filters renderer-generated sitemaps using the consumer's
+indexability policy and actual source modification dates. Preview sites must
+retain their noindex policy and may omit sitemaps entirely.
+
 ## Consumer acceptance tests
 
 `nuwa_cms.testing.BrowserTestBase` serves a generated static site over HTTP and

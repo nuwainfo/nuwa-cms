@@ -6,3 +6,5 @@ from .RSS import FeedEntry, RSSFeed
 from .SiteFeeds import SiteFeeds
 from .BuildDirectory import BuildDirectory
 from .SiteConfig import LocaleConfig, SiteConfig
+from .PageSEO import PageSEO
+from .Sitemap import Sitemap
