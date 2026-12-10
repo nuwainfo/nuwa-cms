@@ -69,6 +69,7 @@ class CoreFlowTest(TestCase):
             LocaleConfig('en', 'en', 'en', 'English articles'),
         )
         config = SiteConfig('Test site', 'https://example.com/', locales)
+
         self._writePost('first', 'published', title='中文文章')
         translated = self.root / 'en'
         translated.mkdir()
@@ -83,6 +84,7 @@ class CoreFlowTest(TestCase):
             with self.subTest(locale=locale.key):
                 channel = ElementTree.parse(self.output.directory / locale.prefix / 'feed.xml').find('channel')
                 baseURL = 'https://example.com/' + (locale.prefix + '/' if locale.prefix else '')
+
                 self.assertEqual(channel.findtext('link'), baseURL, 'Feed must use the locale URL')
                 self.assertEqual(channel.findtext('language'), locale.language, 'Feed must use the locale language')
 
