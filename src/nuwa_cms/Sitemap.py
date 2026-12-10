@@ -7,6 +7,10 @@ class Sitemap:
     NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 
     @classmethod
+    def _tag(cls, name):
+        return f'{{{cls.NAMESPACE}}}{name}'
+
+    @classmethod
     def reconcile(cls, path, pages, excludedURLs):
         ET.register_namespace('', cls.NAMESPACE)
         tree = ET.parse(path)
@@ -34,7 +38,3 @@ class Sitemap:
                 entry.remove(lastmod)
 
         tree.write(path, encoding='utf-8', xml_declaration=True)
-
-    @classmethod
-    def _tag(cls, name):
-        return f'{{{cls.NAMESPACE}}}{name}'

@@ -7,6 +7,14 @@ from .RSS import RSSFeed
 
 
 class PageSEO:
+    @classmethod
+    def _alternateLink(cls, language, url):
+        return f'<link rel="alternate" hreflang="{escape(language, quote=True)}" href="{escape(url, quote=True)}">'
+
+    @classmethod
+    def _metaTag(cls, attribute, key, value):
+        return f'<meta {attribute}="{key}" content="{escape(str(value), quote=True)}">'
+
     def __init__(self, config):
         self.config = config
 
@@ -24,10 +32,6 @@ class PageSEO:
             links.append(self._alternateLink('x-default', self.pageURL(locale, route)))
 
         return links
-
-    @classmethod
-    def _alternateLink(cls, language, url):
-        return f'<link rel="alternate" hreflang="{escape(language, quote=True)}" href="{escape(url, quote=True)}">'
 
     def feedDiscovery(self, locale):
         url = self.pageURL(locale, RSSFeed.FILENAME)
@@ -48,7 +52,3 @@ class PageSEO:
         return [self._metaTag('property', key, value) for key, value in properties.items()] + [
             self._metaTag('name', key, value) for key, value in names.items()
         ]
-
-    @classmethod
-    def _metaTag(cls, attribute, key, value):
-        return f'<meta {attribute}="{key}" content="{escape(str(value), quote=True)}">'

@@ -21,6 +21,15 @@ class RSSFeed:
     FILENAME = 'feed.xml'
     ATOM_NAMESPACE = 'http://www.w3.org/2005/Atom'
 
+    @classmethod
+    def _formatDate(cls, day):
+        return format_datetime(datetime.combine(day, time.min, tzinfo=timezone.utc), usegmt=True)
+
+    @classmethod
+    def _appendFields(cls, parent, fields):
+        for key, value in fields.items():
+            ET.SubElement(parent, key).text = value
+
     def __init__(self, title, siteURL, description, language):
         self.title = title
         self.siteURL = siteURL
@@ -30,15 +39,6 @@ class RSSFeed:
     @property
     def feedURL(self):
         return urljoin(self.siteURL, self.FILENAME)
-
-    @classmethod
-    def _formatDate(cls, day):
-        return format_datetime(datetime.combine(day, time.min, tzinfo=timezone.utc), usegmt=True)
-
-    @classmethod
-    def _appendFields(cls, parent, fields):
-        for key, value in fields.items():
-            ET.SubElement(parent, key).text = value
 
     def _appendEntry(self, channel, entry):
         item = ET.SubElement(channel, 'item')

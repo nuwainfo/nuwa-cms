@@ -75,6 +75,15 @@ class Article(MarkdownDocument):
         except ValueError as error:
             raise ValueError(f'{self.path}: invalid date: {value}') from error
 
+    def _readLabels(self, field):
+        value = self.metadata.get(field, [])
+        if isinstance(value, str):
+            value = [value]
+        if not isinstance(value, list) or any(not isinstance(label, str) or not label.strip() for label in value):
+            raise ValueError(f'{self.path}: {field} must contain non-empty text')
+
+        return tuple(value)
+
     @property
     def categories(self):
         return self._readLabels('categories')
@@ -90,15 +99,6 @@ class Article(MarkdownDocument):
     @property
     def featuredOrder(self):
         return self.metadata.get('featured_order', 9999)
-
-    def _readLabels(self, field):
-        value = self.metadata.get(field, [])
-        if isinstance(value, str):
-            value = [value]
-        if not isinstance(value, list) or any(not isinstance(label, str) or not label.strip() for label in value):
-            raise ValueError(f'{self.path}: {field} must contain non-empty text')
-
-        return tuple(value)
 
     def _validate(self):
         self._requireText('title')

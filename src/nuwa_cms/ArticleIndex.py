@@ -6,6 +6,19 @@ class ArticleIndex:
         self._articleOf = articleOf
         self._items = tuple(item for item in items if articleOf(item).isVisible)
 
+    def _recentKey(self, item):
+        article = self._articleOf(item)
+
+        return article.publishedDate, article.slug
+
+    def _featuredKey(self, item):
+        article = self._articleOf(item)
+        return article.featuredOrder, -article.publishedDate.toordinal(), article.slug
+
+    def _featuredFirstKey(self, item):
+        article = self._articleOf(item)
+        return article.isFeatured, article.publishedDate
+
     @property
     def recent(self):
         return sorted(self._items, key=self._recentKey, reverse=True)
@@ -25,16 +38,3 @@ class ArticleIndex:
 
     def withTag(self, tag):
         return [item for item in self.recent if tag in self._articleOf(item).tags]
-
-    def _recentKey(self, item):
-        article = self._articleOf(item)
-
-        return article.publishedDate, article.slug
-
-    def _featuredKey(self, item):
-        article = self._articleOf(item)
-        return article.featuredOrder, -article.publishedDate.toordinal(), article.slug
-
-    def _featuredFirstKey(self, item):
-        article = self._articleOf(item)
-        return article.isFeatured, article.publishedDate
