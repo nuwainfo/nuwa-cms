@@ -39,3 +39,18 @@ jobs:
     with:
       sourceRef: main
       cmsRevision: ${{ github.sha }}
+  releaseGate:
+    name: CMS public release gate
+    if: always() && github.repository == 'nuwainfo/nuwa-cms'
+    needs: [test, companyNotes]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every public acceptance suite to succeed
+        env:
+          CORE_RESULT: ${{ needs.test.result }}
+          COMPANY_RESULT: ${{ needs.companyNotes.result }}
+        shell: bash
+        run: |
+          printf 'Core: %s\nCompany Notes: %s\n' "$CORE_RESULT" "$COMPANY_RESULT"
+          test "$CORE_RESULT" = success
+          test "$COMPANY_RESULT" = success
