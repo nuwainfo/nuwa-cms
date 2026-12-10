@@ -20,16 +20,13 @@ jobs:
       - name: Validate requested revision
         run: |
           [[ "$CMS_REVISION" =~ ^[0-9a-f]{64}$ ]]
-      - name: Check out SHA-256 repository
-        uses: actions/checkout@v4
-        env:
-          GIT_DEFAULT_HASH: sha256
-        with:
-          repository: nuwainfo/nuwa-cms
-          ref: ${{ env.CMS_REVISION }}
-          persist-credentials: false
-      - name: Verify exact revision
-        run: test "$(git rev-parse HEAD)" = "$CMS_REVISION"
+      - name: Check out and verify exact SHA-256 revision
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git fetch --no-tags --depth=1 https://github.com/nuwainfo/nuwa-cms.git "$CMS_REVISION"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CMS_REVISION"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
