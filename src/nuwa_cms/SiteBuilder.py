@@ -17,6 +17,7 @@ class SiteBuilder:
 
         parent = self.output.directory.parent
         parent.mkdir(parents=True, exist_ok=True)
+
         with TemporaryDirectory(prefix=f'.{self.output.directory.name}-build-', dir=parent) as workspace:
             staged = BuildDirectory(Path(workspace) / self.output.directory.name)
             staged.reset()

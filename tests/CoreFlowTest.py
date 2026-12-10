@@ -92,12 +92,14 @@ class CoreFlowTest(TestCase):
                               MarkdownSiteRenderer(self.catalog, config, assets))
 
         site = builder.build()
+
         previous = {path.relative_to(site): path.read_bytes()
                     for path in site.rglob('*') if path.is_file()}
 
         self._writePost('first', 'published', title='Revised article')
         asset.unlink()
         assets.rmdir()
+
         with self.assertRaises(FileNotFoundError, msg='Missing source assets must fail the build'):
             builder.build()
 
@@ -107,6 +109,7 @@ class CoreFlowTest(TestCase):
 
         assets.mkdir()
         asset.write_text('body { margin: 1px; }', encoding='utf-8')
+
         builder.build()
 
         self.assertEqual(ElementTree.parse(site / 'feed.xml').findtext('./channel/item/title'),

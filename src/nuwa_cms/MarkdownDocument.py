@@ -20,6 +20,7 @@ class UniqueKeyLoader(yaml.SafeLoader):
             if key in keys:
                 raise ConstructorError('while constructing a mapping', node.start_mark,
                                        f'duplicate key {key!r}', keyNode.start_mark)
+
             keys.add(key)
 
         return mapping

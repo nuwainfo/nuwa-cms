@@ -22,12 +22,14 @@ class BuildDirectory:
         """Replace the output with a complete staged directory on the same filesystem."""
         if self.directory.is_symlink() or (self.directory.exists() and not self.directory.is_dir()):
             raise ValueError(f'Output must be a real directory: {self.directory}')
+
         if not self.directory.exists():
             staged.directory.rename(self.directory)
             return
 
         backupRoot = Path(mkdtemp(prefix=f'.{self.directory.name}-backup-', dir=self.directory.parent))
         backup = backupRoot / self.directory.name
+
         try:
             self.directory.rename(backup)
         except BaseException:
