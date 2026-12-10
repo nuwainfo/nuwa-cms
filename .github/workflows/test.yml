@@ -3,20 +3,33 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      cmsRevision:
+        description: Exact CMS commit to test
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      CMS_REVISION: ${{ inputs.cmsRevision || github.sha }}
     steps:
+      - name: Validate requested revision
+        run: |
+          [[ "$CMS_REVISION" =~ ^[0-9a-f]{64}$ ]]
       - name: Check out SHA-256 repository
         uses: actions/checkout@v4
         env:
           GIT_DEFAULT_HASH: sha256
         with:
-          ref: ${{ github.ref }}
+          repository: nuwainfo/nuwa-cms
+          ref: ${{ env.CMS_REVISION }}
+          persist-credentials: false
       - name: Verify exact revision
-        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        run: test "$(git rev-parse HEAD)" = "$CMS_REVISION"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
