@@ -25,7 +25,7 @@ from html import unescape
 
 import yaml
 
-from nuwa_cms import ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds, PageSEO, Sitemap
+from nuwa_cms import ArticleIndex, Pagination, ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds, PageSEO, Sitemap
 
 
 class CoreFlowTest(TestCase):
@@ -126,6 +126,40 @@ class CoreFlowTest(TestCase):
         self.assertEqual(entries, {'https://example.com/blog/first/': '2026-12-01',
                                    'https://example.com/': None},
                          'Index must exclude review pages and use source dates, not build dates')
+
+    def testBrowseArticleTopicsAndPages(self):
+        """Readers find recent, featured and topic articles without private drafts."""
+        posts = (
+            ('older-feature', 'published', {'date': '2026-12-01', 'featured': True,
+                                           'featured_order': 1, 'categories': ['AI'], 'tags': ['MCP']}),
+            ('new-feature', 'review', {'date': '2026-12-09', 'featured': True,
+                                       'featured_order': 2, 'categories': 'AI', 'tags': 'MCP'}),
+            ('latest', 'published', {'date': '2026-12-10', 'categories': ['Systems'], 'tags': ['MCP']}),
+            ('private', 'published', {'date': '2026-12-10', 'draft': True,
+                                      'featured': True, 'categories': ['AI'], 'tags': ['MCP']}),
+        )
+        for slug, status, fields in posts:
+            self._writePost(slug, status, overrides=fields)
+
+        index = ArticleIndex(self.catalog.readArticles())
+        self.assertEqual([article.slug for article in index.recent],
+                         ['latest', 'new-feature', 'older-feature'], 'Recent articles exclude drafts')
+        self.assertEqual([article.slug for article in index.featured],
+                         ['older-feature', 'new-feature'], 'Editorial priority controls featured articles')
+        self.assertEqual([article.slug for article in index.featuredFirst],
+                         ['new-feature', 'older-feature', 'latest'], 'Pinned listing is ordered by date')
+
+        self.assertEqual([article.slug for article in index.inCategory('AI')],
+                         ['new-feature', 'older-feature'], 'Topic lists include visible review articles')
+        self.assertEqual([article.slug for article in index.withTag('MCP')],
+                         ['latest', 'new-feature', 'older-feature'], 'Tag lists preserve recent order')
+
+        pages = list(Pagination(index.recent, 2).pages)
+        self.assertEqual([[article.slug for article in page.items] for page in pages],
+                         [['latest', 'new-feature'], ['older-feature']], 'Every visible article appears once')
+        self.assertEqual([(page.number, page.hasNext) for page in pages],
+                         [(1, True), (2, False)], 'The final page has no next link')
+        self.assertEqual(list(Pagination([], 2).pages), [], 'An empty listing has no pages')
 
     def testRejectMalformedArticle(self):
         """An invalid Markdown source fails the build rather than disappearing."""
