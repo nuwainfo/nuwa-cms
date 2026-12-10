@@ -1,0 +1,15 @@
+name: Install consumer dependencies
+description: Install and verify the exact requested Nuwa CMS revision without editing repository requirements
+inputs:
+  cmsRevision:
+    description: Optional exact SHA-256 candidate; empty uses the consumer pin
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Install and verify CMS revision
+      shell: bash
+      env:
+        CMS_REVISION: ${{ inputs.cmsRevision }}
+      run: python "$GITHUB_ACTION_PATH/ConsumerDependencies.py"
