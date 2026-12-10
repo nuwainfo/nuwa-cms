@@ -128,12 +128,22 @@ class ArticleCatalog:
     def readArticles(self):
         paths = self.directory.rglob('*.md') if self.recursive else self.directory.glob('*.md')
 
+        articles = []
+        sourcesBySlug = {}
+
         for path in sorted(paths):
             article = Article.read(path)
             if self.validate is not None:
                 self.validate(article)
 
-            yield article
+            slug = article.slug
+            if slug in sourcesBySlug:
+                raise ValueError(f'{path}: duplicate slug {slug}; already used by {sourcesBySlug[slug]}')
+
+            sourcesBySlug[slug] = path
+            articles.append(article)
+
+        yield from articles
 
     def visibleArticles(self):
         return (article for article in self.readArticles() if article.isVisible)

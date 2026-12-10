@@ -22,7 +22,9 @@ summary (`description`), a valid slug, publication date and status, and a
 boolean `draft` (default false). Invalid articles raise an error identifying
 the source file before they can reach listings or feeds.
 `ArticleCatalog` reads article directories and accepts a site-specific validation
-callback for additional editorial rules. `Article` supplies publication status,
+callback for additional editorial rules. The catalog validates all sources before
+returning articles and rejects duplicate slugs within a locale, including review
+articles and private drafts. `Article` supplies publication status,
 visibility, slug, article route and publication date. `SiteConfig` and `LocaleConfig` own site identity and localized URL paths.
 `SiteFeeds` accepts a localized site configuration and
 a catalog factory; it delegates XML serialization to `RSSFeed`.
