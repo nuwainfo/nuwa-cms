@@ -22,12 +22,14 @@ class Article(MarkdownDocument):
     def read(cls, path: Path):
         article = super().read(path)
         article._validate()
+
         return article
 
     def _requireText(self, field):
         value = self.metadata.get(field)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f'{self.path}: {field} must be non-empty text')
+
         return value
 
     @property
@@ -35,6 +37,7 @@ class Article(MarkdownDocument):
         slug = self._requireText('slug')
         if not self.SLUG.fullmatch(slug):
             raise ValueError(f'{self.path}: invalid slug')
+
         return slug
 
     @property
@@ -42,6 +45,7 @@ class Article(MarkdownDocument):
         name = self._requireText('status')
         if name not in tuple(status.name.lower() for status in PublicationStatus):
             raise ValueError(f'{self.path}: status must be review or published')
+
         return PublicationStatus[name.upper()]
 
     @property
@@ -63,6 +67,7 @@ class Article(MarkdownDocument):
             return value.date()
         if isinstance(value, date):
             return value
+
         if not isinstance(value, str):
             raise ValueError(f'{self.path}: invalid date')
         try:
@@ -73,9 +78,11 @@ class Article(MarkdownDocument):
     def _validate(self):
         self._requireText('title')
         self._requireText('description')
+
         self.slug
         self.status
         self.publishedDate
+
         if not isinstance(self.metadata.get('draft', False), bool):
             raise ValueError(f'{self.path}: draft must be boolean')
 
