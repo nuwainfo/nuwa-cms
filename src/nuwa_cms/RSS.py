@@ -72,6 +72,7 @@ class RSSFeed:
 
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / self.FILENAME
+
         ET.indent(root, space='  ')
         ET.ElementTree(root).write(path, encoding='utf-8', xml_declaration=True)
 

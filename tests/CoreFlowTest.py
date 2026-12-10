@@ -53,10 +53,12 @@ class CoreFlowTest(TestCase):
         builder = SiteBuilder(self.output.directory, renderer)
 
         site = builder.build()
+
         self.assertTrue((site / 'blog/first/index.html').is_file(), 'Published page must exist')
         self.assertTrue((site / 'blog/review/index.html').is_file(), 'Review page must exist')
         self.assertFalse((site / 'blog/private/index.html').exists(), 'Draft page must not exist')
         self.assertTrue((site / 'assets/site.css').is_file(), 'Static assets must be copied')
+
         self.assertEqual((site / 'robots.txt').read_text(), 'User-agent: *\nDisallow: /\n',
                          'The renderer must retain the preview indexing policy')
         self.assertEqual([item.findtext('title') for item in

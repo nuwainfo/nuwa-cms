@@ -13,10 +13,12 @@ class ArticleIndex:
 
     def _featuredKey(self, item):
         article = self._articleOf(item)
+
         return article.featuredOrder, -article.publishedDate.toordinal(), article.slug
 
     def _featuredFirstKey(self, item):
         article = self._articleOf(item)
+
         return article.isFeatured, article.publishedDate
 
     @property

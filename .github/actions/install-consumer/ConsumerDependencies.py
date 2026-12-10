@@ -37,6 +37,7 @@ class ConsumerDependencies:
 
     def install(self):
         revision, requirements = self._requirements()
+
         with TemporaryDirectory() as directory:
             path = Path(directory) / 'requirements.txt'
             path.write_text(requirements, encoding='utf-8')

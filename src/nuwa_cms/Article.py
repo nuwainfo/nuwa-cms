@@ -79,6 +79,7 @@ class Article(MarkdownDocument):
         value = self.metadata.get(field, [])
         if isinstance(value, str):
             value = [value]
+
         if not isinstance(value, list) or any(not isinstance(label, str) or not label.strip() for label in value):
             raise ValueError(f'{self.path}: {field} must contain non-empty text')
 
@@ -110,6 +111,7 @@ class Article(MarkdownDocument):
 
         if not isinstance(self.metadata.get('draft', False), bool):
             raise ValueError(f'{self.path}: draft must be boolean')
+
         if not isinstance(self.isFeatured, bool):
             raise ValueError(f'{self.path}: featured must be boolean')
         if isinstance(self.featuredOrder, bool) or not isinstance(self.featuredOrder, int) or self.featuredOrder < 1:

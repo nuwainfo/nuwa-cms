@@ -23,6 +23,7 @@ class PageSEO:
 
     def alternateLinks(self, route, availableLocales, defaultLocale):
         links = []
+
         for locale in self.config.locales.values():
             if locale.key in availableLocales:
                 links.append(self._alternateLink(locale.language, self.pageURL(locale, route)))
@@ -36,6 +37,7 @@ class PageSEO:
     def feedDiscovery(self, locale):
         url = self.pageURL(locale, RSSFeed.FILENAME)
         title = f'{self.config.siteName} RSS'
+
         return f'<link rel="alternate" type="application/rss+xml" title="{escape(title, quote=True)}" href="{escape(url, quote=True)}">'
 
     def socialTags(self, *, title, description, canonical, image, ogLocale, imageWidth, imageHeight, imageType):
