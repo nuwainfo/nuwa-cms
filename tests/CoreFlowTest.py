@@ -196,6 +196,20 @@ class CoreFlowTest(TestCase):
                          [(1, True), (2, False)], 'The final page has no next link')
         self.assertEqual(list(Pagination([], 2).pages), [], 'An empty listing has no pages')
 
+    def testRejectConflictingArticleRoutes(self):
+        """A second source cannot claim an existing article route even while under review."""
+        self._writePost('original', 'published')
+        self._writePost('replacement', 'review', overrides={'slug': 'original'})
+
+        with self.assertRaisesRegex(ValueError, 'duplicate slug.*original',
+                                    msg='An ambiguous article identity must stop a build'):
+            list(self.catalog.visibleArticles())
+
+        self._writePost('replacement', 'review', draft=True, overrides={'slug': 'original'})
+        with self.assertRaisesRegex(ValueError, 'duplicate slug.*original',
+                                    msg='A private draft must not reserve another article identity'):
+            list(self.catalog.visibleArticles())
+
     def testRejectMalformedArticle(self):
         """An invalid Markdown source fails the build rather than disappearing."""
         (self.posts / 'broken.md').write_text('No frontmatter', encoding='utf-8')
