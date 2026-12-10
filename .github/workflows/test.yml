@@ -35,3 +35,10 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install .
       - run: python -m unittest discover -s tests -p '*Test.py' -v
+  companyNotes:
+    if: github.repository == 'nuwainfo/nuwa-cms'
+    needs: test
+    uses: company-notes/website/.github/workflows/validate.yml@a4ef7c4b3d218f828b6ac9def6f9055cf00747c2
+    with:
+      sourceRef: main
+      cmsRevision: ${{ github.sha }}
