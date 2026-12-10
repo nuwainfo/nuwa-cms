@@ -53,23 +53,28 @@ class CoreFlowTest(TestCase):
         builder = SiteBuilder(self.output.directory, renderer)
 
         site = builder.build()
-        self.assertTrue((site / 'blog/first/index.html').is_file())
-        self.assertTrue((site / 'blog/review/index.html').is_file())
-        self.assertFalse((site / 'blog/private/index.html').exists())
-        self.assertTrue((site / 'assets/site.css').is_file())
-        self.assertEqual((site / 'robots.txt').read_text(), 'User-agent: *\nDisallow: /\n')
+
+        self.assertTrue((site / 'blog/first/index.html').is_file(), 'Published page must exist')
+        self.assertTrue((site / 'blog/review/index.html').is_file(), 'Review page must exist')
+        self.assertFalse((site / 'blog/private/index.html').exists(), 'Draft page must not exist')
+        self.assertTrue((site / 'assets/site.css').is_file(), 'Static assets must be copied')
+
+        self.assertEqual((site / 'robots.txt').read_text(), 'User-agent: *\nDisallow: /\n',
+                         'The renderer must retain the preview indexing policy')
         self.assertEqual([item.findtext('title') for item in
-                          ElementTree.parse(site / 'feed.xml').findall('./channel/item')], ['first'])
+                          ElementTree.parse(site / 'feed.xml').findall('./channel/item')], ['first'],
+                         'Only the published article belongs in the feed')
 
         self._writePost('first', 'published', draft=True)
         builder.build()
 
         self.assertFalse((site / 'blog/first').exists(), 'Rebuilding must remove withdrawn pages')
-        self.assertEqual(ElementTree.parse(site / 'feed.xml').findall('./channel/item'), [])
-        self.assertTrue((site / 'blog/review/index.html').is_file())
+        self.assertEqual(ElementTree.parse(site / 'feed.xml').findall('./channel/item'), [],
+                         'Withdrawn articles must disappear from RSS')
+        self.assertTrue((site / 'blog/review/index.html').is_file(), 'Review page must remain')
 
         (self.posts / 'broken.md').write_text('No frontmatter', encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, 'frontmatter'):
+        with self.assertRaisesRegex(ValueError, 'frontmatter', msg='Malformed Markdown must fail validation'):
             builder.build()
         self.assertTrue((site / 'blog/review/index.html').is_file(),
                         'Source validation must fail before removing the previous build')
@@ -196,6 +201,20 @@ class CoreFlowTest(TestCase):
                          [(1, True), (2, False)], 'The final page has no next link')
         self.assertEqual(list(Pagination([], 2).pages), [], 'An empty listing has no pages')
 
+    def testRejectConflictingArticleRoutes(self):
+        """A second source cannot claim an existing article route even while under review."""
+        self._writePost('original', 'published')
+        self._writePost('replacement', 'review', overrides={'slug': 'original'})
+
+        with self.assertRaisesRegex(ValueError, 'duplicate slug.*original',
+                                    msg='An ambiguous article identity must stop a build'):
+            list(self.catalog.visibleArticles())
+
+        self._writePost('replacement', 'review', draft=True, overrides={'slug': 'original'})
+        with self.assertRaisesRegex(ValueError, 'duplicate slug.*original',
+                                    msg='A private draft must not reserve another article identity'):
+            list(self.catalog.visibleArticles())
+
     def testRejectMalformedArticle(self):
         """An invalid Markdown source fails the build rather than disappearing."""
         (self.posts / 'broken.md').write_text('No frontmatter', encoding='utf-8')
@@ -211,12 +230,17 @@ class CoreFlowTest(TestCase):
             {'date': '2026-02-30'},
             {'status': 'approved'},
             {'draft': 'true'},
+            {'featured': 'false'},
+            {'featured_order': True},
+            {'categories': [None]},
+            {'tags': [' ']},
         )
 
         for fields in invalidFields:
             with self.subTest(fields=fields):
                 self._writePost('invalid', 'published', overrides=fields)
-                with self.assertRaisesRegex(ValueError, 'invalid.md'):
+                with self.assertRaisesRegex(ValueError, 'invalid.md',
+                                            msg='Invalid article metadata must identify the source file'):
                     list(self.catalog.visibleArticles())
 
     def _writePost(self, slug, status, *, draft=False, title=None, overrides=None):

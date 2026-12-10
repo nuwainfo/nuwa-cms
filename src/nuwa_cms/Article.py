@@ -75,6 +75,16 @@ class Article(MarkdownDocument):
         except ValueError as error:
             raise ValueError(f'{self.path}: invalid date: {value}') from error
 
+    def _readLabels(self, field):
+        value = self.metadata.get(field, [])
+        if isinstance(value, str):
+            value = [value]
+
+        if not isinstance(value, list) or any(not isinstance(label, str) or not label.strip() for label in value):
+            raise ValueError(f'{self.path}: {field} must contain non-empty text')
+
+        return tuple(value)
+
     @property
     def categories(self):
         return self._readLabels('categories')
@@ -91,15 +101,6 @@ class Article(MarkdownDocument):
     def featuredOrder(self):
         return self.metadata.get('featured_order', 9999)
 
-    def _readLabels(self, field):
-        value = self.metadata.get(field, [])
-        if isinstance(value, str):
-            value = [value]
-        if not isinstance(value, list) or any(not isinstance(label, str) or not label.strip() for label in value):
-            raise ValueError(f'{self.path}: {field} must contain non-empty text')
-
-        return tuple(value)
-
     def _validate(self):
         self._requireText('title')
         self._requireText('description')
@@ -110,6 +111,7 @@ class Article(MarkdownDocument):
 
         if not isinstance(self.metadata.get('draft', False), bool):
             raise ValueError(f'{self.path}: draft must be boolean')
+
         if not isinstance(self.isFeatured, bool):
             raise ValueError(f'{self.path}: featured must be boolean')
         if isinstance(self.featuredOrder, bool) or not isinstance(self.featuredOrder, int) or self.featuredOrder < 1:
@@ -128,12 +130,22 @@ class ArticleCatalog:
     def readArticles(self):
         paths = self.directory.rglob('*.md') if self.recursive else self.directory.glob('*.md')
 
+        articles = []
+        sourcesBySlug = {}
+
         for path in sorted(paths):
             article = Article.read(path)
             if self.validate is not None:
                 self.validate(article)
 
-            yield article
+            slug = article.slug
+            if slug in sourcesBySlug:
+                raise ValueError(f'{path}: duplicate slug {slug}; already used by {sourcesBySlug[slug]}')
+
+            sourcesBySlug[slug] = path
+            articles.append(article)
+
+        yield from articles
 
     def visibleArticles(self):
         return (article for article in self.readArticles() if article.isVisible)

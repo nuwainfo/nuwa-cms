@@ -7,6 +7,14 @@ from .RSS import RSSFeed
 
 
 class PageSEO:
+    @classmethod
+    def _alternateLink(cls, language, url):
+        return f'<link rel="alternate" hreflang="{escape(language, quote=True)}" href="{escape(url, quote=True)}">'
+
+    @classmethod
+    def _metaTag(cls, attribute, key, value):
+        return f'<meta {attribute}="{key}" content="{escape(str(value), quote=True)}">'
+
     def __init__(self, config):
         self.config = config
 
@@ -15,6 +23,7 @@ class PageSEO:
 
     def alternateLinks(self, route, availableLocales, defaultLocale):
         links = []
+
         for locale in self.config.locales.values():
             if locale.key in availableLocales:
                 links.append(self._alternateLink(locale.language, self.pageURL(locale, route)))
@@ -25,13 +34,10 @@ class PageSEO:
 
         return links
 
-    @classmethod
-    def _alternateLink(cls, language, url):
-        return f'<link rel="alternate" hreflang="{escape(language, quote=True)}" href="{escape(url, quote=True)}">'
-
     def feedDiscovery(self, locale):
         url = self.pageURL(locale, RSSFeed.FILENAME)
         title = f'{self.config.siteName} RSS'
+
         return f'<link rel="alternate" type="application/rss+xml" title="{escape(title, quote=True)}" href="{escape(url, quote=True)}">'
 
     def socialTags(self, *, title, description, canonical, image, ogLocale, imageWidth, imageHeight, imageType):
@@ -48,7 +54,3 @@ class PageSEO:
         return [self._metaTag('property', key, value) for key, value in properties.items()] + [
             self._metaTag('name', key, value) for key, value in names.items()
         ]
-
-    @classmethod
-    def _metaTag(cls, attribute, key, value):
-        return f'<meta {attribute}="{key}" content="{escape(str(value), quote=True)}">'
