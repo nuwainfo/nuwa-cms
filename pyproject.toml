@@ -4,10 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nuwa-cms"
-version = "0.1.7"
+version = "0.1.8"
 description = "Shared static website publishing core"
 requires-python = ">=3.11"
 dependencies = ["PyYAML>=6.0,<7"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+nuwa_cms = ["scripts/*.js"]
