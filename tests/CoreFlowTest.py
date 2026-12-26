@@ -16,6 +16,7 @@
 
 """Publish and edit articles using the installed CMS library."""
 
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -25,7 +26,10 @@ from html import unescape
 
 import yaml
 
-from nuwa_cms import Renderer, SiteBuilder, ArticleIndex, Pagination, ArticleCatalog, BuildDirectory, FeedEntry, LocaleConfig, RSSFeed, SiteConfig, SiteFeeds, PageSEO, Sitemap
+from nuwa_cms import (
+    ArticleCatalog, ArticleIndex, ArticleTranslations, BuildDirectory, FeedEntry, LocaleConfig, PageSEO, Pagination,
+    Renderer, RobotsFile, RSSFeed, SiteBuilder, SiteConfig, SiteFeeds, Sitemap
+)
 
 
 class CoreFlowTest(TestCase):
@@ -142,6 +146,31 @@ class CoreFlowTest(TestCase):
                     SiteConfig('Test site', 'https://example.com/',
                                [LocaleConfig(key, prefix, 'en', 'Articles')])
 
+    def testRejectUnknownDefaultLanguage(self):
+        """A site cannot fall back to a language that it does not have."""
+        locales = [LocaleConfig('en', '', 'en', 'Articles')]
+
+        self.assertEqual(SiteConfig('Test site', 'https://example.com/', locales).defaultLocale, 'en',
+                         'The first language should be the default')
+        with self.assertRaisesRegex(ValueError, 'Unknown default locale',
+                                    msg='A misspelled default language must fail at configuration'):
+            SiteConfig('Test site', 'https://example.com/', locales, defaultLocale='zh-hant')
+
+    def testSiteRequiresItsOwnLocaleFields(self):
+        """A site that shows link previews can make the preview language required, beside fields of its own."""
+        @dataclass(frozen=True)
+        class PreviewLocale(LocaleConfig):
+            theme: str
+            ogLocale: str
+
+        locale = PreviewLocale(key='en', prefix='', language='en', description='Articles', theme='light',
+                               ogLocale='en_US', label='English')
+        self.assertEqual((locale.theme, locale.ogLocale, locale.label), ('light', 'en_US', 'English'),
+                         'The site should read shared and own fields alike')
+
+        with self.assertRaisesRegex(TypeError, 'ogLocale', msg='A forgotten required field must fail'):
+            PreviewLocale(key='en', prefix='', language='en', description='Articles', theme='light')
+
     def testPublishReviseAndRebuild(self):
         """A public article appears in the feed, with a stable URL after revision."""
         self._writePost('first', 'published')
@@ -230,6 +259,53 @@ class CoreFlowTest(TestCase):
                                    'https://example.com/': None},
                          'Index must exclude review pages and use source dates, not build dates')
 
+    def testCrawlerFindsPublicPagesOnly(self):
+        """A crawler reads the sitemap of a public site and stays away from a preview."""
+        self.output.reset()
+        site = self.output.directory
+        urls = ['https://example.com/', 'https://example.com/en/?a=1&b=2']
+
+        Sitemap.write(site, urls)
+        RobotsFile.writePublic(site, ['https://example.com/sitemap.xml'])
+
+        locations = ElementTree.parse(site / 'sitemap.xml').findall('./s:url/s:loc', {'s': Sitemap.NAMESPACE})
+        self.assertEqual([location.text for location in locations], urls, 'Every public page should be listed once')
+        self.assertEqual((site / 'robots.txt').read_text(encoding='utf-8'),
+                         'User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\n',
+                         'The crawler should find the sitemap')
+
+        with self.assertRaisesRegex(ValueError, 'Duplicate sitemap entry',
+                                    msg='Two pages must not claim the same address'):
+            Sitemap.write(site, urls + urls[:1])
+
+        RobotsFile.writePrivate(site)
+        self.assertEqual((site / 'robots.txt').read_text(encoding='utf-8'), 'User-agent: *\nDisallow: /\n',
+                         'The preview should stay out of search results')
+
+    def testTranslationsStayInStep(self):
+        """An editor learns about every translation that is missing or appears at another place or time."""
+        translations = ArticleCatalog(self.root / 'en')
+        self._writePost('first', 'published', title='中文文章')
+        self._writePost('second', 'published', overrides={'line': 'blue'})
+        self._writePost('first', 'published', title='English article', directory=translations.directory)
+        self._writePost('second', 'published', overrides={'line': 'blue'}, directory=translations.directory)
+        check = ArticleTranslations({'zh-hant': self.catalog, 'en': translations}, 'zh-hant', siteFields=('line',))
+
+        self.assertEqual(check.validate(), 2, 'Translated titles should be free to differ')
+
+        self._writePost('first', 'review', overrides={'date': date(2026, 12, 11)}, directory=translations.directory)
+        self._writePost('second', 'published', overrides={'line': 'red'}, directory=translations.directory)
+        self._writePost('third', 'published')
+        self._writePost('extra', 'published', directory=translations.directory)
+
+        with self.assertRaises(ValueError, msg='Differences must stop the build') as failure:
+            check.validate()
+
+        for difference in ('en/first.md: date differs', 'en/first.md: status differs', 'en/second.md: line differs',
+                           'third.md: missing en translation', 'en/extra.md: no source article'):
+            with self.subTest(difference=difference):
+                self.assertIn(difference, str(failure.exception), 'One report should name every difference')
+
     def testBrowseArticleTopicsAndPages(self):
         """Readers find recent, featured and topic articles without private drafts."""
         posts = (
@@ -307,14 +383,16 @@ class CoreFlowTest(TestCase):
                                             msg='Invalid article metadata must identify the source file'):
                     list(self.catalog.visibleArticles())
 
-    def _writePost(self, slug, status, *, draft=False, title=None, overrides=None):
+    def _writePost(self, slug, status, *, draft=False, title=None, overrides=None, directory=None):
         metadata = {
             'title': title or slug, 'slug': slug, 'date': date(2026, 12, 10),
             'description': 'A <summary> & 文章', 'status': status, 'draft': draft
         }
         metadata.update(overrides or {})
 
-        source = self.posts / f'{slug}.md'
+        directory = directory or self.posts
+        directory.mkdir(exist_ok=True)
+        source = directory / f'{slug}.md'
         source.write_text('---\n' + yaml.safe_dump(metadata, allow_unicode=True) +
                           '---\n# Article\n\nFull body.\n', encoding='utf-8')
 

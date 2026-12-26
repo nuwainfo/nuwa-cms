@@ -1,46 +1,51 @@
-"""Serve the compiled static site to a real Chrome browser."""
+"""Read the compiled site in a real Chrome browser."""
 
-from functools import partial
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from threading import Thread
+import os
 from unittest import TestCase
 
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.support.ui import WebDriverWait
 
-import os
+from .StaticSiteServer import StaticSiteServer
 
 
 class BrowserTestBase(TestCase):
     pageLoadStrategy = 'normal'
     browserLanguages = 'zh-TW,zh'
+    waitSeconds = 10
 
     @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        site = cls.siteDirectory
-        if not site.is_dir():
-            raise RuntimeError('Build the site before running browser tests')
+    def createServer(cls):
+        """Return an object with start(), stop() and url. A site with a Worker returns a server that runs it."""
+        return StaticSiteServer(cls.siteDirectory)
 
-        handler = partial(SimpleHTTPRequestHandler, directory=str(site))
-        server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
-        cls.addClassCleanup(server.server_close)
-        thread = Thread(target=server.serve_forever, daemon=True)
-        thread.start()
-        cls.addClassCleanup(thread.join, 5)
-        cls.addClassCleanup(server.shutdown)
-        cls.baseURL = f'http://127.0.0.1:{server.server_port}'
-
+    @classmethod
+    def _createBrowser(cls):
         options = Options()
         options.page_load_strategy = cls.pageLoadStrategy
+
         if os.environ.get('TEST_HEADLESS', 'True').lower() != 'false':
             options.add_argument('--headless=new')
+
         options.add_argument('--no-sandbox')
         options.add_argument('--disable-dev-shm-usage')
         options.add_argument('--window-size=1280,900')
         options.add_experimental_option('prefs', {'intl.accept_languages': cls.browserLanguages})
 
-        cls.browser = webdriver.Chrome(options=options)
+        return webdriver.Chrome(options=options)
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if not cls.siteDirectory.is_dir():
+            raise RuntimeError('Build the site before running browser tests')
+
+        server = cls.createServer()
+        server.start()
+        cls.addClassCleanup(server.stop)
+        cls.baseURL = server.url
+
+        cls.browser = cls._createBrowser()
         cls.addClassCleanup(cls.browser.quit)
-        cls.wait = WebDriverWait(cls.browser, 10)
+        cls.wait = WebDriverWait(cls.browser, cls.waitSeconds)

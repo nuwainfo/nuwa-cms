@@ -1,14 +1,32 @@
-"""Reconcile a renderer's sitemap with actual indexable pages."""
+"""Write a sitemap, or reconcile a renderer's sitemap with the pages that search engines may index."""
 
 import xml.etree.ElementTree as ET
 
 
 class Sitemap:
+    FILENAME = 'sitemap.xml'
     NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9'
 
     @classmethod
     def _tag(cls, name):
         return f'{{{cls.NAMESPACE}}}{name}'
+
+    @classmethod
+    def write(cls, site, urls):
+        ET.register_namespace('', cls.NAMESPACE)
+        root = ET.Element(cls._tag('urlset'))
+        published = set()
+
+        for url in urls:
+            if url in published:
+                raise ValueError(f'Duplicate sitemap entry: {url}')
+
+            published.add(url)
+            entry = ET.SubElement(root, cls._tag('url'))
+            ET.SubElement(entry, cls._tag('loc')).text = url
+
+        ET.indent(root, space='  ')
+        ET.ElementTree(root).write(site / cls.FILENAME, encoding='utf-8', xml_declaration=True)
 
     @classmethod
     def reconcile(cls, path, pages, excludedURLs):

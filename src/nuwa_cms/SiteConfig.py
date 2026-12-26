@@ -1,6 +1,6 @@
 """Renderer-independent site identity and locale routing."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import re
 from urllib.parse import urljoin
 
@@ -11,6 +11,11 @@ class LocaleConfig:
     prefix: str
     language: str
     description: str
+
+    # The language's name in menus, and its code in link previews, such as zh_TW. A default factory, unlike a plain
+    # default, lets a site's subclass declare the field as required.
+    label: str | None = field(default_factory=lambda: None, kw_only=True)
+    ogLocale: str | None = field(default_factory=lambda: None, kw_only=True)
 
     _SEGMENT = re.compile(r'[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*')
 
@@ -26,7 +31,9 @@ class LocaleConfig:
 
 
 class SiteConfig:
-    def __init__(self, siteName, siteURL, locales):
+    """Identifies a site and its languages. The first locale is the default unless defaultLocale names another."""
+
+    def __init__(self, siteName, siteURL, locales, *, defaultLocale=None):
         self.siteName = siteName
         self.siteURL = siteURL
         self.locales = {}
@@ -40,6 +47,10 @@ class SiteConfig:
 
             self.locales[locale.key] = locale
             prefixes.add(locale.prefix)
+
+        self.defaultLocale = next(iter(self.locales)) if defaultLocale is None else defaultLocale
+        if self.defaultLocale not in self.locales:
+            raise ValueError(f'Unknown default locale: {self.defaultLocale!r}')
 
     def localizedURL(self, locale):
         return urljoin(self.siteURL, locale.path)

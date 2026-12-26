@@ -4,6 +4,8 @@ A shared Python library for publishing static websites. Each website owns its
 content, brand, templates, routes, deployment and editorial policy; Nuwa CMS
 owns the reusable Markdown reader, article catalog, publication state, RSS
 serialization, localized feed orchestration and output directory operations.
+It also owns the services that every website needs in the same form: choosing a
+reader's language, counting visits, search engine files and translation checks.
 
 Install a reviewed revision using `pip`:
 
@@ -12,7 +14,7 @@ nuwa-cms @ git+https://github.com/nuwainfo/nuwa-cms.git@<commit>
 ```
 
 Develop locally with `python -m pip install -e .`. Run the suite using
-`python -m unittest discover -s tests -p '*Test.py' -v`.
+`python -m unittest discover -s tests -p '*Test.py' -v`. The script tests need Node.js.
 
 ## Integration
 
@@ -62,9 +64,54 @@ partitions ordered items and exposes page numbers and next-page state without
 owning the consuming renderer's routes. Review articles remain visible; drafts
 do not appear in the index. RSS still includes published articles only.
 
+## Reader language
+
+A reader who opens an address without a language receives the page in a language
+they can read. `LanguagePreference` holds this rule for every website.
+
+```mermaid
+flowchart LR
+    A["Reader arrives"] --> B{"Chose a language<br/>before?"}
+    B -- "Yes" --> C["That language"]
+    B -- "No" --> D{"Browser language<br/>on the site?"}
+    D -- "Yes" --> E["The first match"]
+    D -- "No" --> F["English"]
+    D -- "None stated" --> G["Site default"]
+```
+
+Chinese from China, Singapore and Malaysia is Simplified; other Chinese is
+Traditional. A site without English uses its default language instead.
+
+The rule is one JavaScript class. `source` embeds it in a page or a single-file
+Worker, `moduleSource` publishes it as a module, and `settings` is its constructor
+argument. `choose(saved, languages)` serves pages, and
+`chooseFromHeaders(headers, cookieName)` serves Workers. The website decides where
+the reader's choice is stored and which addresses follow it.
+
+`SiteConfig` takes the default language from `defaultLocale`, or from the first
+locale. `LocaleConfig` accepts the menu `label` and the link preview language
+`ogLocale`.
+
+## Visit counter
+
+`Analytics` describes a website's [Umami](https://umami.is/) counter. The site
+publishes `source` as a script file and adds `tag(src)` to its pages. The loader
+counts visits on the official domain only and respects Do Not Track and Global
+Privacy Control. `recordsSessions` adds session recording, and `excludesQuery`
+leaves query strings, including campaign parameters, out of the reports.
+
+## Translations
+
+`ArticleTranslations` compares every language with the source language by file
+name. It reports missing articles and any difference in the fields that decide
+where and when an article appears. A website adds fields of its own with
+`siteFields`.
+
 ## SEO and discovery
 
 `PageSEO` renders localized alternate links, RSS discovery and social metadata.
+`Sitemap.write` lists a site's public addresses and rejects duplicates.
+`RobotsFile` opens a public site to search engines or closes a preview.
 `Sitemap.reconcile` filters renderer-generated sitemaps using the consumer's
 indexability policy and actual source modification dates. Preview sites must
 retain their noindex policy and may omit sitemaps entirely.
@@ -73,7 +120,9 @@ retain their noindex policy and may omit sitemaps entirely.
 
 `nuwa_cms.testing.BrowserTestBase` serves a generated static site over HTTP and
 starts a real Selenium Chrome session. Consumer test classes set `siteDirectory`
-and keep their page objects and assertions local. Install Selenium only for tests.
+and keep their page objects and assertions local. A website that runs a Worker
+overrides `createServer` to return its own server with `start()`, `stop()` and `url`.
+Install Selenium only for tests.
 
 ## Cross-repository compatibility
 
