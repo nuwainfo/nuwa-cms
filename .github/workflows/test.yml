@@ -39,18 +39,27 @@ jobs:
     with:
       sourceRef: main
       cmsRevision: ${{ github.sha }}
+  mailTrigger:
+    if: github.repository == 'nuwainfo/nuwa-cms'
+    needs: test
+    uses: nuwainfo/mailtrigger-website/.github/workflows/verify.yml@5a92a1013e3ef2b9c1c109ee551dcd373b975f91
+    with:
+      sourceRef: main
+      cmsRevision: ${{ github.sha }}
   releaseGate:
     name: CMS public release gate
     if: always() && github.repository == 'nuwainfo/nuwa-cms'
-    needs: [test, companyNotes]
+    needs: [test, companyNotes, mailTrigger]
     runs-on: ubuntu-latest
     steps:
       - name: Require every public acceptance suite to succeed
         env:
           CORE_RESULT: ${{ needs.test.result }}
           COMPANY_RESULT: ${{ needs.companyNotes.result }}
+          MAILTRIGGER_RESULT: ${{ needs.mailTrigger.result }}
         shell: bash
         run: |
-          printf 'Core: %s\nCompany Notes: %s\n' "$CORE_RESULT" "$COMPANY_RESULT"
+          printf 'Core: %s\nCompany Notes: %s\nMailTrigger: %s\n' "$CORE_RESULT" "$COMPANY_RESULT" "$MAILTRIGGER_RESULT"
           test "$CORE_RESULT" = success
           test "$COMPANY_RESULT" = success
+          test "$MAILTRIGGER_RESULT" = success
