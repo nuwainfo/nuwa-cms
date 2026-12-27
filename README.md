@@ -126,8 +126,9 @@ Install Selenium only for tests.
 
 ## Cross-repository compatibility
 
-The public CMS workflow runs the core suite and the full public Company Notes
-validation suite on the same candidate revision. The reusable installation
+The public CMS workflow runs the core suite and the full validation suites of
+the public websites, Company Notes and MailTrigger, on the same candidate
+revision. The reusable installation
 action replaces the CMS requirement in a temporary file and checks pip's
 recorded VCS commit, without modifying the consumer's dependency pin.
 
@@ -135,10 +136,10 @@ The private consumer owns the four-suite release gate: core, Company Notes,
 snapshot and editorial validation. Run its workflow manually with the reviewed
 64-character candidate SHA before releasing a new dependency revision. A daily
 check tests public main without deploying; consumer PRs test their proposed pin.
-Review the private gate results before updating both consumer pins and merging.
+Review the private gate results before updating the consumer pins and merging.
 No cross-repository write token or private checkout belongs in the public CMS CI.
 The public workflow emits the stable `CMS public release gate` check; its
-aggregate job fails if either required public suite does not succeed. The private
+aggregate job succeeds when every public suite succeeds. The private
 workflow emits `Private CMS release gate` for all four suites and revision
 resolution. The repository administrator must explicitly select those checks
 in the respective branch rules. The private gate is not a required status check
