@@ -148,3 +148,101 @@ on the public CMS repository; public CI cannot see private acceptance results.
 The shared CI interfaces are pinned by commit in consumers; update their
 references when changing the workflow contract. CMS package versions change
 only for library releases, not for CI-only changes.
+
+## Website contact form
+
+The contact form is an optional CMS module. Site generation and publishing
+remain independent of it; a static-only host such as GitHub Pages supports the
+CMS's static build features without a contact backend. Sites that enable the
+form need a same-origin server endpoint. The supplied backend runs on Cloudflare
+Workers or Pages Functions with access to `cloudflare:sockets`; the website
+chooses its hosting and API routing. A static-hosted site can add a separately
+deployed Worker on an appropriate same-origin route. GitHub Pages alone cannot
+run the backend.
+
+A site owns the form's labels, visual layout, placement and destination. Nuwa
+CMS supplies the shared browser controller, validation, Turnstile challenge
+verification, and SMTP delivery over TLS. Sites that omit the module continue
+to use their own contact links and deploy their static output as usual.
+
+```mermaid
+flowchart LR
+    A["Site's contact form"] --> B["Site's Pages/Worker contact resource"]
+    B --> C["Nuwa CMS validation"]
+    C --> D["Turnstile server verification"]
+    D --> E["SMTP over TLS"]
+    E --> F["Site's configured mailbox"]
+```
+
+A website embeds `ContactForm().workerSource` in its Worker and publishes
+`ContactForm().clientSource` as a versioned browser script. The site's
+`GET /api/contact` returns the public challenge key and action when configured;
+`POST /api/contact` accepts a JSON inquiry. Route both methods to
+`new ContactFormHandler(env, connect).respond(request)`, where `connect` comes
+from `cloudflare:sockets`. The receiving address comes exclusively from the
+deployment environment. A site can pass `{mailProfile: {siteName, timeZone, environment, labels}}`
+as the handler's third argument to customize mail identity, IANA time zone and copy.
+By default the message identifies the verified request host, uses UTC and English
+labels. Site-specific translations and preview labels remain in the website.
+
+### Site configuration
+
+Set the following bindings independently for each Cloudflare Pages/Worker
+environment. The public site key may be a regular runtime variable; SMTP
+credentials and the Turnstile secret belong in encrypted secrets. The permitted
+hostnames must match the site domains registered for the widget, with an
+independent preview configuration.
+
+| Binding | Purpose |
+| --- | --- |
+| `CONTACT_TURNSTILE_SITE_KEY` | Public Turnstile widget site key |
+| `CONTACT_TURNSTILE_SECRET` | Secret Turnstile verification key |
+| `CONTACT_HOSTNAMES` | Comma-separated exact allowed frontend hostnames |
+| `CONTACT_SMTP_HOST` | SMTP submission hostname (direct, publicly trusted TLS) |
+| `CONTACT_SMTP_PORT` | 587 (STARTTLS, default) or 465 (implicit TLS) |
+| `CONTACT_SMTP_USERNAME` | SMTP account |
+| `CONTACT_SMTP_PASSWORD` | SMTP account secret |
+| `CONTACT_SMTP_FROM` | Authorized sender address |
+| `CONTACT_SMTP_TO` | Site's contact mailbox |
+| `CONTACT_DIAGNOSTICS` | Set to `1` only in a controlled preview to display safe failure-stage codes |
+
+Use the SMTP provider's authorized From address; the visitor's email becomes
+Reply-To. The client supports LOGIN and PLAIN authentication after successful
+TLS. Cloudflare disallows normal outbound port 25 and verifies the remote TLS
+certificate. An SMTP server behind Cloudflare's proxied IPs is not a suitable
+socket destination. See [Workers TCP sockets](https://developers.cloudflare.com/workers/runtime-apis/tcp-sockets/).
+MailTrigger supports SMTP submission at `smtp.mailtrigger.app:587`; use
+the site's dedicated mailbox credentials and confirm the routing configuration
+([MailTrigger documentation](https://www.mailtrigger.net/static/doc/QuickStart.html)).
+
+The form posts name, email, message, optional company and phone, a fresh
+Turnstile token, and an optional source path. The shared `ContactForm().fields` defines length, names and
+required fields for the site template. Render a `data-nuwa-contact-form` form
+inside a `details` element, populate the localized `data-loading`,
+`data-unavailable`, `data-challenge-error`, `data-sending`,
+`data-success`, `data-failure` and `data-challenge-language` attributes,
+and include a `data-contact-challenge` container, submit button (initially
+disabled) and live status region. The challenge loads when the visitor
+opens the form. The client sends JSON from the same origin and enables
+submission only after a fresh challenge; the server independently checks
+origin, input size and fields, the widget action and the exact hostname.
+A success response means that the SMTP server accepted the message, not that
+a downstream recipient has read it. The form keeps the entered information
+when delivery fails. It stores no inquiries or credentials in site artifacts;
+the receiving mailbox is where inquiries are processed. Each message has a site-specific
+MIME-encoded subject, verified host, source page (same-origin, path only), and the server's
+submission timestamp in the configured IANA time zone. Attribution is context,
+not a security decision; query strings and fragments are omitted. The email header
+Date remains the time the message was prepared for sending.
+
+### Contact form verification
+
+Run the core suite from the installed package. The shared scenario tests
+exercise STARTTLS and implicit TLS, authentication, UTF-8 messages,
+configured recipients, input rejection, challenge replay and failure cases,
+using isolated external-service boundaries. Consumer browser tests can reuse
+`ContactFormFixture` to run the generated Worker without real email delivery.
+Before enabling a site's form publicly, exercise a fresh real Turnstile
+challenge and confirm a uniquely identifiable test inquiry in its authorized
+destination inbox. Diagnostic stage codes identify connection, TLS, authentication, sender, recipient or message acceptance without exposing credentials, message contents or provider response text. An unconfigured environment returns HTTP 503 and the
+site's other contact channels remain available.
