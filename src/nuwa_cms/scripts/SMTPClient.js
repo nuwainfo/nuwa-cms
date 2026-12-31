@@ -129,7 +129,7 @@ class SMTPConnection {
 class SMTPClient {
     constructor(settings, connect) {
         this.settings = settings;
-        this.connect = connect;
+        this.connect = (address, options) => connect(address, options);
     }
 
     async _authenticate(connection, capabilities) {

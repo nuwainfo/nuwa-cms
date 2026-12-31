@@ -34,7 +34,7 @@ class ContactFormHandler {
     static ACTION = 'contact';
     static MAX_BYTES = 32768;
 
-    constructor(env, connect, verifyFetch = fetch) {
+    constructor(env, connect, verifyFetch = globalThis.fetch.bind(globalThis)) {
         this.settings = new ContactFormSettings(env);
         this.connect = connect;
         this.verifyFetch = verifyFetch;
@@ -107,6 +107,7 @@ class ContactFormHandler {
 
         const response = await this.verifyFetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
             method: 'POST',
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
             body,
             signal: AbortSignal.timeout(8000),
         });

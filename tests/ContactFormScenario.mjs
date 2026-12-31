@@ -86,3 +86,53 @@ test('SMTP failure diagnostics expose only a safe stage in diagnostic environmen
     assert.equal(publicResponse.status, 502);
     assert.deepEqual(await publicResponse.json(), {});
 });
+
+
+test('The public handler invokes the runtime fetch with its required receiver', async () => {
+    const scenario = new ContactScenario();
+    const originalFetch = globalThis.fetch;
+    let verified = false;
+
+    globalThis.fetch = function (url, options) {
+        if (this !== globalThis) {
+            throw new TypeError('Illegal invocation: function called with incorrect this reference');
+        }
+        verified = true;
+
+        return scenario.verify(url, options);
+    };
+
+    try {
+        const handler = new ContactFormHandler(scenario.env, scenario.smtp.connect.bind(scenario.smtp));
+        const response = await handler.respond(new Request('https://www.example.com/api/contact', {
+            method: 'POST',
+            headers: {Origin: 'https://www.example.com', 'Content-Type': 'application/json'},
+            body: JSON.stringify({...scenario.payload, token: 'invalid'}),
+        }));
+
+        assert.equal(response.status, 403, 'The verifier must reject an invalid token, not fail with 503');
+        assert.equal(verified, true, 'The actual default fetch path should invoke Siteverify');
+        assert.equal(scenario.smtp.sockets, 0, 'A rejected challenge must never connect to SMTP');
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
+
+
+test('SMTP invokes the socket factory as a standalone runtime function', async () => {
+    const scenario = new ContactScenario();
+    function connect(address, options) {
+        assert.equal(this, undefined, 'A native module function must not receive the SMTPClient as its receiver');
+        return scenario.smtp.connect(address, options);
+    }
+
+    const handler = new ContactFormHandler(scenario.env, connect, scenario.verify.bind(scenario));
+    const response = await handler.respond(new Request('https://www.example.com/api/contact', {
+        method: 'POST',
+        headers: {Origin: 'https://www.example.com', 'Content-Type': 'application/json'},
+        body: JSON.stringify(scenario.payload),
+    }));
+
+    assert.equal(response.status, 200);
+    assert.equal(scenario.smtp.messages.length, 1);
+});
