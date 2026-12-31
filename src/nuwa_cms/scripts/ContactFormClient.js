@@ -79,7 +79,8 @@
                     sitekey: siteKey,
                     action,
                     language: this.form.dataset.challengeLanguage,
-                    size: 'flexible',
+                    size: this.challenge.clientWidth >= 300 ? 'flexible' : 'compact',
+                    'response-field': false,
                     callback: token => {
                         this._setToken(token);
                         if (this.status.textContent === this.form.dataset.challengeError) {
@@ -109,7 +110,6 @@
             this.submit.disabled = true;
             this._message('sending');
             const data = Object.fromEntries(new FormData(this.form));
-            delete data['cf-turnstile-response'];
             data.token = this.token;
 
             try {
