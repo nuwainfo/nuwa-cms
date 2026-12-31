@@ -21,31 +21,40 @@
         }
 
         static _loadTurnstile() {
+            if (this._turnstile) {
+                return this._turnstile;
+            }
             if (window.turnstile) {
                 return Promise.resolve(window.turnstile);
             }
 
-            if (!this._turnstile) {
-                this._turnstile = new Promise((resolve, reject) => {
-                    const script = document.createElement('script');
-                    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-                    script.async = true;
-                    script.onload = () => {
-                        if (!window.turnstile) {
-                            script.onerror();
-                            return;
-                        }
+            this._turnstile = new Promise((resolve, reject) => {
+                const script = document.createElement('script');
+                const callbackName = 'nuwaContactFormTurnstileLoaded';
+                let timer;
 
-                        window.turnstile.ready(() => resolve(window.turnstile));
-                    };
-                    script.onerror = () => {
+                const finish = error => {
+                    clearTimeout(timer);
+                    delete window[callbackName];
+                    script.onerror = null;
+
+                    if (error) {
                         this._turnstile = null;
                         script.remove();
-                        reject(new Error('Turnstile unavailable'));
-                    };
-                    document.head.append(script);
-                });
-            }
+                        reject(error);
+                        return;
+                    }
+
+                    resolve(window.turnstile);
+                };
+
+                window[callbackName] = () => finish(window.turnstile ? null : new Error('Turnstile unavailable'));
+                script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=' + callbackName;
+                script.async = true;
+                script.onerror = () => finish(new Error('Turnstile unavailable'));
+                timer = setTimeout(() => finish(new Error('Turnstile load timed out')), 15000);
+                document.head.append(script);
+            });
 
             return this._turnstile;
         }
