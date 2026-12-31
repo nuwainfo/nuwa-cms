@@ -128,11 +128,18 @@
                     body: JSON.stringify(data),
                 });
 
-                if (response.ok && (await response.json()).accepted === true) {
+                const result = response.headers.get('Content-Type')?.includes('application/json')
+                    ? await response.json() : null;
+                if (response.ok && result?.accepted === true) {
                     this.form.reset();
                     this._message('success');
                 } else {
                     this._message(response.status === 403 ? 'challengeError' : 'failure');
+
+                    const diagnostic = result?.diagnostic;
+                    if (typeof diagnostic === 'string' && /^(SMTP|CONTACT)_[A-Z_]+(?:_[0-9]{3})?$/.test(diagnostic)) {
+                        this.status.textContent += ' (' + diagnostic + ')';
+                    }
                 }
             } catch (_error) {
                 this._message('failure');

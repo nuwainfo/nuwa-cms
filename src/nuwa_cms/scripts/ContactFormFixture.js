@@ -93,7 +93,7 @@ class SMTPFixture {
         }});
 
         return {
-            readable, writable, opened: Promise.resolve(),
+            readable, writable, opened: Promise.resolve(), closed: Promise.resolve(),
             startTls() {
                 assert.equal(secure, false);
                 return fixture._socket(true, false);

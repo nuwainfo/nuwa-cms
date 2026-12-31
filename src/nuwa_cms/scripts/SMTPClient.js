@@ -1,4 +1,20 @@
 /* SMTP submission over a per-request socket; authentication occurs only after TLS. */
+class SMTPReplyError extends Error {
+    constructor(code) {
+        super('SMTP rejected the request');
+        this.code = code;
+    }
+}
+
+
+class SMTPDeliveryError extends Error {
+    constructor(stage, cause) {
+        super('SMTP delivery failed', {cause});
+        this.diagnostic = 'SMTP_' + stage + (cause instanceof SMTPReplyError ? '_' + cause.code : '');
+    }
+}
+
+
 class SMTPMessage {
     static base64(text) {
         const bytes = new TextEncoder().encode(text);
@@ -43,6 +59,7 @@ class SMTPMessage {
 class SMTPConnection {
     constructor(socket) {
         this.socket = socket;
+        socket.closed.catch(() => console.error('SMTP transport closed unexpectedly'));
         this.reader = socket.readable.getReader();
         this.writer = socket.writable.getWriter();
         this.decoder = new TextDecoder();
@@ -82,7 +99,7 @@ class SMTPConnection {
             lines.push(match[3]);
             if (match[2] === ' ') {
                 if (!codes.includes(code)) {
-                    throw new Error('SMTP rejected request (' + code + ')');
+                    throw new SMTPReplyError(code);
                 }
 
                 return lines;
@@ -139,43 +156,64 @@ class SMTPClient {
 
     async send(fields) {
         const {host, port, from, to} = this.settings;
-        const initial = this.connect({hostname: host, port}, {secureTransport: port === 465 ? 'on' : 'starttls'});
-        let connection = new SMTPConnection(initial);
+        let socket;
+        let connection;
+        let stage = 'CONNECT';
         let timer;
         const timeout = new Promise((_unused, reject) => {
             timer = setTimeout(() => reject(new Error('SMTP timed out')), 15000);
         });
 
         const submit = async () => {
-            await connection.socket.opened;
+            socket = this.connect({hostname: host, port}, {secureTransport: port === 465 ? 'on' : 'starttls'});
+            connection = new SMTPConnection(socket);
+            await socket.opened;
+
+            stage = 'GREETING';
             await connection.expect([220]);
             const hello = 'EHLO ' + from.split('@')[1];
+            stage = 'EHLO';
             let capabilities = await connection.command(hello, [250]);
 
             if (port === 587) {
+                stage = 'STARTTLS';
                 if (!capabilities.some(line => /^STARTTLS$/i.test(line))) {
                     throw new Error('SMTP requires TLS');
                 }
 
                 await connection.command('STARTTLS', [220]);
+                stage = 'TLS';
                 connection = connection.upgrade();
-                await connection.socket.opened;
+                socket = connection.socket;
+                await socket.opened;
+
+                stage = 'TLS_EHLO';
                 capabilities = await connection.command(hello, [250]);
             }
 
+            stage = 'AUTH';
             await this._authenticate(connection, capabilities);
+
+            stage = 'SENDER';
             await connection.command('MAIL FROM:<' + from + '>', [250]);
+            stage = 'RECIPIENT';
             await connection.command('RCPT TO:<' + to + '>', [250, 251]);
+
+            stage = 'DATA';
             await connection.command('DATA', [354]);
             await connection.command(new SMTPMessage(this.settings, fields).source + '\r\n.', [250]);
         };
 
         try {
             await Promise.race([submit(), timeout]);
+        } catch (error) {
+            throw new SMTPDeliveryError(stage, error);
         } finally {
             clearTimeout(timer);
             // Once DATA has been acknowledged the message is accepted; closing must not turn it into a retry.
-            connection.socket.close().catch(() => console.error('SMTP socket could not close'));
+            if (socket) {
+                socket.close().catch(() => console.error('SMTP socket could not close'));
+            }
         }
     }
 }

@@ -191,6 +191,7 @@ independent preview configuration.
 | `CONTACT_SMTP_PASSWORD` | SMTP account secret |
 | `CONTACT_SMTP_FROM` | Authorized sender address |
 | `CONTACT_SMTP_TO` | Site's contact mailbox |
+| `CONTACT_DIAGNOSTICS` | Set to `1` only in a controlled preview to display safe failure-stage codes |
 
 Use the SMTP provider's authorized From address; the visitor's email becomes
 Reply-To. The client supports LOGIN and PLAIN authentication after successful
@@ -226,5 +227,5 @@ using isolated external-service boundaries. Consumer browser tests can reuse
 `ContactFormFixture` to run the generated Worker without real email delivery.
 Before enabling a site's form publicly, exercise a fresh real Turnstile
 challenge and confirm a uniquely identifiable test inquiry in its authorized
-destination inbox. An unconfigured environment returns HTTP 503 and the
+destination inbox. Diagnostic stage codes identify connection, TLS, authentication, sender, recipient or message acceptance without exposing credentials, message contents or provider response text. An unconfigured environment returns HTTP 503 and the
 site's other contact channels remain available.

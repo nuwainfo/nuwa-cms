@@ -64,11 +64,25 @@ test('Missing, invalid, wrong-site and wrong-action challenges do not send mail'
 
 test('Failed TLS and rejected mail produce a retryable delivery error, not success', async () => {
     const insecure = new ContactScenario({startTLS: false});
-    assert.equal((await insecure.request()).status, 502);
+    insecure.env.CONTACT_DIAGNOSTICS = '1';
+    const failedTLS = await insecure.request();
+    assert.equal(failedTLS.status, 502);
+    assert.deepEqual(await failedTLS.json(), {diagnostic: 'SMTP_STARTTLS'});
     assert.equal(insecure.smtp.commands.length, 1);
     assert.equal(insecure.smtp.messages.length, 0);
 
     const rejected = new ContactScenario({reject: true});
-    assert.equal((await rejected.request()).status, 502);
+    rejected.env.CONTACT_DIAGNOSTICS = '1';
+    const failedDelivery = await rejected.request();
+    assert.equal(failedDelivery.status, 502);
+    assert.deepEqual(await failedDelivery.json(), {diagnostic: 'SMTP_DATA_550'});
     assert.equal(rejected.smtp.messages.length, 0);
+});
+
+test('SMTP failure diagnostics expose only a safe stage in diagnostic environments', async () => {
+    const scenario = new ContactScenario({reject: true});
+    const publicResponse = await scenario.request();
+
+    assert.equal(publicResponse.status, 502);
+    assert.deepEqual(await publicResponse.json(), {});
 });

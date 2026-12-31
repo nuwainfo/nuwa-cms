@@ -8,6 +8,7 @@ class ContactFormSettings {
     constructor(env) {
         this.siteKey = env.CONTACT_TURNSTILE_SITE_KEY;
         this.secret = env.CONTACT_TURNSTILE_SECRET;
+        this.diagnostics = env.CONTACT_DIAGNOSTICS === '1';
         this.hostnames = new Set((env.CONTACT_HOSTNAMES || '').split(',').map(host => host.trim()).filter(Boolean));
         this.smtp = {
             host: env.CONTACT_SMTP_HOST,
@@ -41,6 +42,10 @@ class ContactFormHandler {
 
     static response(status, data = {}, headers = {}) {
         return Response.json(data, {status, headers: {'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', ...headers}});
+    }
+
+    _failure(status, diagnostic) {
+        return ContactFormHandler.response(status, this.settings.diagnostics ? {diagnostic} : {});
     }
 
     async _readPayload(request) {
@@ -120,7 +125,7 @@ class ContactFormHandler {
         }
 
         if (!this.settings.enabled(url.hostname)) {
-            return ContactFormHandler.response(503);
+            return this._failure(503, 'CONTACT_UNAVAILABLE');
         }
 
         if (request.method === 'GET') {
@@ -128,11 +133,11 @@ class ContactFormHandler {
         }
 
         if (request.headers.get('Origin') !== url.origin) {
-            return ContactFormHandler.response(403);
+            return this._failure(403, 'CONTACT_ORIGIN');
         }
 
         if (!request.body || request.headers.get('Content-Type')?.split(';')[0].trim() !== 'application/json') {
-            return ContactFormHandler.response(415);
+            return this._failure(415, 'CONTACT_CONTENT_TYPE');
         }
 
         let payload;
@@ -142,28 +147,29 @@ class ContactFormHandler {
             if (!(error instanceof SyntaxError)) {
                 console.error('Contact request could not be read');
             }
-            return ContactFormHandler.response(400);
+            return this._failure(400, 'CONTACT_INPUT');
         }
 
         const fields = this._fields(payload);
         if (!fields) {
-            return ContactFormHandler.response(400);
+            return this._failure(400, 'CONTACT_INPUT');
         }
 
         try {
             if (!await this._verify(payload.token, url.hostname, request.headers.get('CF-Connecting-IP'))) {
-                return ContactFormHandler.response(403);
+                return this._failure(403, 'CONTACT_CHALLENGE');
             }
         } catch (_error) {
             console.error('Contact verification unavailable');
-            return ContactFormHandler.response(503);
+            return this._failure(503, 'CONTACT_VERIFICATION');
         }
 
         try {
             await new SMTPClient(this.settings.smtp, this.connect).send(fields);
-        } catch (_error) {
-            console.error('Contact delivery failed');
-            return ContactFormHandler.response(502);
+        } catch (error) {
+            const diagnostic = error instanceof SMTPDeliveryError ? error.diagnostic : 'SMTP_UNKNOWN';
+            console.error('Contact delivery failed: ' + diagnostic);
+            return this._failure(502, diagnostic);
         }
 
         return ContactFormHandler.response(200, {accepted: true});
