@@ -1,0 +1,7 @@
+{
+  "name": {"required": true, "max_length": 120},
+  "email": {"required": true, "max_length": 254},
+  "company": {"required": false, "max_length": 120},
+  "phone": {"required": false, "max_length": 60},
+  "message": {"required": true, "max_length": 4000}
+}

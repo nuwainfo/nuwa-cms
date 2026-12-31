@@ -1,6 +1,7 @@
 """Shared publishing core of the static websites."""
 
 from .Analytics import Analytics
+from .ContactForm import ContactForm
 from .Article import Article, ArticleCatalog, PublicationStatus
 from .ArticleTranslations import ArticleTranslations
 from .LanguagePreference import LanguagePreference
