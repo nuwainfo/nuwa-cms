@@ -151,9 +151,19 @@ only for library releases, not for CI-only changes.
 
 ## Website contact form
 
+The contact form is an optional CMS module. Site generation and publishing
+remain independent of it; a static-only host such as GitHub Pages supports the
+CMS's static build features without a contact backend. Sites that enable the
+form need a same-origin server endpoint. The supplied backend runs on Cloudflare
+Workers or Pages Functions with access to `cloudflare:sockets`; the website
+chooses its hosting and API routing. A static-hosted site can add a separately
+deployed Worker on an appropriate same-origin route. GitHub Pages alone cannot
+run the backend.
+
 A site owns the form's labels, visual layout, placement and destination. Nuwa
 CMS supplies the shared browser controller, validation, Turnstile challenge
-verification, and SMTP delivery over TLS.
+verification, and SMTP delivery over TLS. Sites that omit the module continue
+to use their own contact links and deploy their static output as usual.
 
 ```mermaid
 flowchart LR
