@@ -170,7 +170,10 @@ A website embeds `ContactForm().workerSource` in its Worker and publishes
 `POST /api/contact` accepts a JSON inquiry. Route both methods to
 `new ContactFormHandler(env, connect).respond(request)`, where `connect` comes
 from `cloudflare:sockets`. The receiving address comes exclusively from the
-deployment environment.
+deployment environment. A site can pass `{mailProfile: {siteName, timeZone, environment, labels}}`
+as the handler's third argument to customize mail identity, IANA time zone and copy.
+By default the message identifies the verified request host, uses UTC and English
+labels. Site-specific translations and preview labels remain in the website.
 
 ### Site configuration
 
@@ -202,8 +205,8 @@ MailTrigger supports SMTP submission at `smtp.mailtrigger.app:587`; use
 the site's dedicated mailbox credentials and confirm the routing configuration
 ([MailTrigger documentation](https://www.mailtrigger.net/static/doc/QuickStart.html)).
 
-The form posts name, email, message, optional company and phone, and a fresh
-Turnstile token. The shared `ContactForm().fields` defines length, names and
+The form posts name, email, message, optional company and phone, a fresh
+Turnstile token, and an optional source path. The shared `ContactForm().fields` defines length, names and
 required fields for the site template. Render a `data-nuwa-contact-form` form
 inside a `details` element, populate the localized `data-loading`,
 `data-unavailable`, `data-challenge-error`, `data-sending`,
@@ -216,7 +219,11 @@ origin, input size and fields, the widget action and the exact hostname.
 A success response means that the SMTP server accepted the message, not that
 a downstream recipient has read it. The form keeps the entered information
 when delivery fails. It stores no inquiries or credentials in site artifacts;
-the receiving mailbox is where inquiries are processed.
+the receiving mailbox is where inquiries are processed. Each message has a site-specific
+MIME-encoded subject, verified host, source page (same-origin, path only), and the server's
+submission timestamp in the configured IANA time zone. Attribution is context,
+not a security decision; query strings and fragments are omitted. The email header
+Date remains the time the message was prepared for sending.
 
 ### Contact form verification
 

@@ -21,29 +21,39 @@ class SMTPMessage {
         return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
     }
 
-    constructor(settings, fields) {
+    static header(text) {
+        const words = [];
+        let word = '';
+        const encoder = new TextEncoder();
+
+        for (const character of text) {
+            if (encoder.encode(word + character).byteLength > 42) {
+                words.push(word);
+                word = '';
+            }
+            word += character;
+        }
+        if (word) {
+            words.push(word);
+        }
+
+        return words.map(part => '=?UTF-8?B?' + SMTPMessage.base64(part) + '?=').join('\r\n ');
+    }
+
+    constructor(settings, inquiry) {
         this.settings = settings;
-        this.fields = fields;
+        this.inquiry = inquiry;
     }
 
     get source() {
         const {from, to} = this.settings;
-        const {name, email, company, phone, message} = this.fields;
-        const body = [
-            'Name: ' + name,
-            'Email: ' + email,
-            'Company: ' + company,
-            'Phone: ' + phone,
-            '',
-            message,
-        ].join('\r\n').replace(/\r?\n/g, '\r\n');
-        const encoded = SMTPMessage.base64(body).match(/.{1,76}/g).join('\r\n');
+        const encoded = SMTPMessage.base64(this.inquiry.body).match(/.{1,76}/g).join('\r\n');
 
         return [
             'From: <' + from + '>',
             'To: <' + to + '>',
-            'Reply-To: <' + email + '>',
-            'Subject: Website contact inquiry',
+            'Reply-To: <' + this.inquiry.email + '>',
+            'Subject: ' + SMTPMessage.header(this.inquiry.subject),
             'Date: ' + new Date().toUTCString(),
             'Message-ID: <' + crypto.randomUUID() + '@' + from.split('@')[1] + '>',
             'MIME-Version: 1.0',
@@ -154,17 +164,19 @@ class SMTPClient {
         await connection.command(SMTPMessage.base64(password), [235]);
     }
 
-    async send(fields) {
+    async send(inquiry) {
         const {host, port, from, to} = this.settings;
         let socket;
         let connection;
-        let stage = 'CONNECT';
+        let stage = 'FORMAT';
         let timer;
         const timeout = new Promise((_unused, reject) => {
             timer = setTimeout(() => reject(new Error('SMTP timed out')), 15000);
         });
 
         const submit = async () => {
+            const source = new SMTPMessage(this.settings, inquiry).source;
+            stage = 'CONNECT';
             socket = this.connect({hostname: host, port}, {secureTransport: port === 465 ? 'on' : 'starttls'});
             connection = new SMTPConnection(socket);
             await socket.opened;
@@ -201,7 +213,7 @@ class SMTPClient {
 
             stage = 'DATA';
             await connection.command('DATA', [354]);
-            await connection.command(new SMTPMessage(this.settings, fields).source + '\r\n.', [250]);
+            await connection.command(source + '\r\n.', [250]);
         };
 
         try {

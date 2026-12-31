@@ -34,10 +34,11 @@ class ContactFormHandler {
     static ACTION = 'contact';
     static MAX_BYTES = 32768;
 
-    constructor(env, connect, verifyFetch = globalThis.fetch.bind(globalThis)) {
+    constructor(env, connect, {verifyFetch = globalThis.fetch.bind(globalThis), mailProfile = {}} = {}) {
         this.settings = new ContactFormSettings(env);
         this.connect = connect;
         this.verifyFetch = verifyFetch;
+        this.mailProfile = mailProfile;
     }
 
     static response(status, data = {}, headers = {}) {
@@ -120,6 +121,7 @@ class ContactFormHandler {
     }
 
     async respond(request) {
+        const receivedAt = new Date();
         const url = new URL(request.url);
         if (!['GET', 'POST'].includes(request.method)) {
             return ContactFormHandler.response(405, {}, {Allow: 'GET, POST'});
@@ -166,7 +168,8 @@ class ContactFormHandler {
         }
 
         try {
-            await new SMTPClient(this.settings.smtp, this.connect).send(fields);
+            const inquiry = new ContactInquiry({...fields, sourcePath: payload.sourcePath}, request, receivedAt, this.mailProfile);
+            await new SMTPClient(this.settings.smtp, this.connect).send(inquiry);
         } catch (error) {
             const diagnostic = error instanceof SMTPDeliveryError ? error.diagnostic : 'SMTP_UNKNOWN';
             console.error('Contact delivery failed: ' + diagnostic);

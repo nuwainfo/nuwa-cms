@@ -120,6 +120,7 @@
             this._message('sending');
             const data = Object.fromEntries(new FormData(this.form));
             data.token = this.token;
+            data.sourcePath = window.location.pathname;
 
             try {
                 const response = await fetch(this.form.action, {

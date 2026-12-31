@@ -110,6 +110,7 @@ class SMTPFixture {
 class ContactScenario {
     constructor(options = {}) {
         this.smtp = new SMTPFixture(options);
+        this.mailProfile = options.mailProfile || {};
         this.env = {
             CONTACT_TURNSTILE_SITE_KEY: 'fixture-sitekey',
             CONTACT_TURNSTILE_SECRET: 'fixture-secret',
@@ -139,9 +140,12 @@ class ContactScenario {
             hostname: token === 'wrong-host' ? 'elsewhere.example.com' : this.hostname});
     }
 
-    request(method = 'POST', changes = {}, {host = 'www.example.com', origin = 'https://www.example.com', raw} = {}) {
-        const handler = new ContactFormHandler(this.env, this.smtp.connect.bind(this.smtp), this.verify.bind(this));
+    request(method = 'POST', changes = {}, {host = 'www.example.com', origin = 'https://www.example.com', referrer, raw} = {}) {
+        const handler = new ContactFormHandler(this.env, this.smtp.connect.bind(this.smtp), {verifyFetch: this.verify.bind(this), mailProfile: this.mailProfile});
         const headers = {'Content-Type': 'application/json', Origin: origin};
+        if (referrer) {
+            headers.Referer = referrer;
+        }
         const options = method === 'POST' ? {method, headers, body: raw ?? JSON.stringify({...this.payload, ...changes})} : {method};
 
         return handler.respond(new Request('https://' + host + '/api/contact', options));

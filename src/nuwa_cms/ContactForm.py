@@ -15,6 +15,7 @@ class ContactForm:
         fields = json.dumps({name: {'required': rule['required'], 'maxLength': rule['max_length']}
                              for name, rule in self.fields.items()}, separators=(',', ':'))
         return '\n'.join((f'const contactFields = {fields};',
+                          ScriptLibrary.read('ContactInquiry.js'),
                           ScriptLibrary.read('SMTPClient.js'),
                           ScriptLibrary.read('ContactFormHandler.js')))
 

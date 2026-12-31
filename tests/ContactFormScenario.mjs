@@ -126,7 +126,7 @@ test('SMTP invokes the socket factory as a standalone runtime function', async (
         return scenario.smtp.connect(address, options);
     }
 
-    const handler = new ContactFormHandler(scenario.env, connect, scenario.verify.bind(scenario));
+    const handler = new ContactFormHandler(scenario.env, connect, {verifyFetch: scenario.verify.bind(scenario)});
     const response = await handler.respond(new Request('https://www.example.com/api/contact', {
         method: 'POST',
         headers: {Origin: 'https://www.example.com', 'Content-Type': 'application/json'},
@@ -135,4 +135,46 @@ test('SMTP invokes the socket factory as a standalone runtime function', async (
 
     assert.equal(response.status, 200);
     assert.equal(scenario.smtp.messages.length, 1);
+});
+
+test('The received message identifies the website, sanitized page and server submission time', async () => {
+    const scenario = new ContactScenario({mailProfile: {
+        siteName: '女媧資訊', environment: '預覽站', timeZone: 'Asia/Taipei',
+        labels: {subject: '官網聯絡表單', website: '來源網站', page: '來源頁面', submittedAt: '提交時間',
+                 contact: '聯絡資料', name: '姓名', email: '電子郵件', company: '公司', phone: '電話',
+                 message: '詢問內容', empty: '未填', reply: '直接回覆此信即可聯絡送件者。'},
+    }});
+    const before = Date.now();
+    const result = await scenario.request('POST', {sourcePath: '/fallback', company: '', phone: ''},
+        {referrer: 'https://www.example.com/zh-hant/service/?campaign=private#example'});
+    assert.equal(result.status, 200);
+
+    const [headers, encoded] = scenario.smtp.messages[0].split('\r\n\r\n');
+    const subject = [...headers.matchAll(/=\?UTF-8\?B\?([^?]+)\?=/g)]
+        .map(match => Buffer.from(match[1], 'base64').toString('utf8')).join('');
+    const body = Buffer.from(encoded.replace(/\r\n\.\r\n$/, '').replace(/\r\n/g, ''), 'base64').toString('utf8');
+
+    assert.equal(subject, '[女媧資訊 · 預覽站] 官網聯絡表單');
+    assert.ok(headers.split('\r\n').filter(line => line.startsWith('Subject:') || line.startsWith(' ')).every(line => line.length <= 78));
+    assert.match(body, /來源網站: 女媧資訊 · 預覽站 \(https:\/\/www.example.com\)/);
+    assert.match(body, /來源頁面: https:\/\/www.example.com\/zh-hant\/service\//);
+    assert.doesNotMatch(body, /campaign=private|#example/);
+    assert.match(body, /姓名: 王小明[\s\S]*公司: 未填[\s\S]*電話: 未填[\s\S]*詢問內容[\s\S]*請問如何導入 AI/);
+
+    const time = body.match(/提交時間: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) \(Asia\/Taipei, GMT\+8\)/);
+    assert.ok(time, 'Server submission time should be explicit in the configured time zone');
+    const instant = Date.parse(time[1].replace(' ', 'T') + '+08:00');
+    assert.ok(instant >= before - 1000 && instant <= Date.now());
+});
+
+
+test('Untrusted origin attribution cannot make an inquiry appear to come from another website', async () => {
+    const scenario = new ContactScenario();
+    assert.equal((await scenario.request('POST', {sourcePath: '//elsewhere.example.net/path'},
+        {referrer: 'https://elsewhere.example.net/path?secret=private'})).status, 200);
+
+    const encoded = scenario.smtp.messages[0].split('\r\n\r\n')[1].replace(/\r\n\.\r\n$/, '').replace(/\r\n/g, '');
+    const body = Buffer.from(encoded, 'base64').toString('utf8');
+    assert.match(body, /Submitted from: https:\/\/www.example.com\//);
+    assert.doesNotMatch(body, /elsewhere.example.net|secret=private/);
 });
